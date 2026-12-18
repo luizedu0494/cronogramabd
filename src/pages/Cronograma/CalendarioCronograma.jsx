@@ -427,7 +427,7 @@ const DayColumn = ({ day, viewMode, aulasFiltradas, eventosFiltrados, periodosBl
     const ocultos = Math.max(0, totalItens - LIMITE);
 
     return (
-        <Grid item xs={12} md={isDayMode ? 12 : 1.71}>
+        <Grid size={{ xs: 12, md: isDayMode ? 12 : 1.71 }}>
             <Paper 
                 elevation={isToday ? 4 : 1}
                 sx={{ 
@@ -960,7 +960,7 @@ function CalendarioCronograma({ userInfo }) {
             <Container maxWidth="xl" sx={{ mt: 4, mb: 4, color: 'text.primary' }}>
                 <Paper elevation={3} sx={{ p: 2, mb: 3, borderRadius: 2 }}>
                     <Grid container spacing={2} alignItems="center">
-                        <Grid item xs={12} md={4}>
+                        <Grid size={{ xs: 12, md: 4 }}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                                 <Typography variant="h5" fontWeight="bold" color="primary" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                     <CalendarIcon /> Cronograma
@@ -972,7 +972,7 @@ function CalendarioCronograma({ userInfo }) {
                                 )}
                             </Box>
                         </Grid>
-                        <Grid item xs={12} md={4} sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1 }}>
+                        <Grid size={{ xs: 12, md: 4 }} sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1 }}>
                             <Tooltip title={viewMode === 'day' ? "Dia Anterior" : "Semana Anterior"}><IconButton onClick={handlePrev}><ChevronLeft /></IconButton></Tooltip>
                             <Button variant="outlined" size="small" onClick={handleToday} startIcon={<TodayIcon />}>Hoje</Button>
                             
@@ -1000,7 +1000,7 @@ function CalendarioCronograma({ userInfo }) {
                             
                             <Tooltip title={viewMode === 'day' ? "Próximo Dia" : "Próxima Semana"}><IconButton onClick={handleNext}><ChevronRight /></IconButton></Tooltip>
                         </Grid>
-                        <Grid item xs={12} md={5} sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <Grid size={{ xs: 12, md: 5 }} sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
                             <FormControl size="small" sx={{ minWidth: 130 }}>
                                 <InputLabel>Exibir Tipo</InputLabel>
                                 <Select
@@ -1156,12 +1156,12 @@ function CalendarioCronograma({ userInfo }) {
                             </Box>
 
                             <Grid container spacing={2} alignItems="center" sx={{ flexWrap: 'wrap', width: '100%' }}>
-                                <Grid item xs={12} sm={12} md={3} sx={{ width: '100%', flexBasis: { xs: '100%', md: '25%' } }}>
+                                <Grid size={{ xs: 12, sm: 12, md: 3 }} sx={{ width: '100%', flexBasis: { xs: '100%', md: '25%' } }}>
                                     <Tooltip title={abaCalendario === 'grade' ? "Filtro de Assunto não se aplica à Grade de Disponibilidade" : ""}>
                                         <TextField fullWidth size="small" label="Buscar Assunto" disabled={abaCalendario === 'grade'} value={filtros.assunto} onChange={(e) => setFiltros({...filtros, assunto: e.target.value})} InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }} />
                                     </Tooltip>
                                 </Grid>
-                                <Grid item xs={12} sm={6} md={3} sx={{ width: '100%', flexBasis: { xs: '100%', sm: '50%', md: '25%' } }}>
+                                <Grid size={{ xs: 12, sm: 6, md: 3 }} sx={{ width: '100%', flexBasis: { xs: '100%', sm: '50%', md: '25%' } }}>
                                     <FormControl fullWidth size="small" sx={{ minWidth: { xs: '100%', sm: 170 }, width: '100%' }}>
                                         <InputLabel shrink notched>Laboratórios</InputLabel>
                                         <Select 
@@ -1200,7 +1200,7 @@ function CalendarioCronograma({ userInfo }) {
                                         </Select>
                                     </FormControl>
                                 </Grid>
-                                <Grid item xs={12} sm={6} md={3} sx={{ width: '100%', flexBasis: { xs: '100%', sm: '50%', md: '25%' } }}>
+                                <Grid size={{ xs: 12, sm: 6, md: 3 }} sx={{ width: '100%', flexBasis: { xs: '100%', sm: '50%', md: '25%' } }}>
                                     <Tooltip title={abaCalendario === 'grade' ? "Filtro de Cursos não se aplica à Grade de Disponibilidade" : ""}>
                                         <FormControl fullWidth size="small" disabled={abaCalendario === 'grade'} sx={{ minWidth: { xs: '100%', sm: 150 }, width: '100%' }}>
                                             <InputLabel shrink notched>Cursos</InputLabel>
@@ -1244,7 +1244,7 @@ function CalendarioCronograma({ userInfo }) {
                                         </FormControl>
                                     </Tooltip>
                                 </Grid>
-                                <Grid item xs={12} sm={6} md={1.5} sx={{ width: '100%', flexBasis: { xs: '100%', sm: '50%', md: '12.5%' } }}>
+                                <Grid size={{ xs: 12, sm: 6, md: 1.5 }} sx={{ width: '100%', flexBasis: { xs: '100%', sm: '50%', md: '12.5%' } }}>
                                     <Tooltip title={abaCalendario === 'grade' ? "Filtro de Turno não se aplica à Grade de Disponibilidade" : ""}>
                                         <FormControl fullWidth size="small" disabled={abaCalendario === 'grade'} sx={{ minWidth: { xs: '100%', sm: 130 }, width: '100%' }}>
                                             <InputLabel shrink notched>Turno</InputLabel>
@@ -1271,7 +1271,7 @@ function CalendarioCronograma({ userInfo }) {
                                         </FormControl>
                                     </Tooltip>
                                 </Grid>
-                                <Grid item xs={12} sm={6} md={1.5} sx={{ width: '100%', flexBasis: { xs: '100%', sm: '50%', md: '12.5%' } }}>
+                                <Grid size={{ xs: 12, sm: 6, md: 1.5 }} sx={{ width: '100%', flexBasis: { xs: '100%', sm: '50%', md: '12.5%' } }}>
                                     <Button fullWidth variant="outlined" color="error" onClick={limparFiltros} startIcon={<ClearAllIcon />} sx={{ height: '40px', fontWeight: 700, minWidth: 110 }}>
                                         Limpar
                                     </Button>

@@ -600,56 +600,56 @@ const PaginaInicial = ({ userInfo }) => {
             <Grid container spacing={2} sx={{ mb: 3, justifyContent: 'center' }}>
                 {userInfo?.role === 'coordenador' ? (
                     <>
-                        <Grid item xs={12} sm={6} md={3}>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                             <MiniStatCard icon={<Clock size={22} />} value={aulasHoje} label="🎓 Aulas Hoje" color={theme.palette.info.main}
                                 onClick={() => navigate('/calendario', { state: { initialDate: dayjs().toISOString() } })} />
                         </Grid>
-                        <Grid item xs={12} sm={6} md={3}>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                             <MiniStatCard icon={<BookOpen size={22} />} value={revisoesHoje} label="📖 Revisões Hoje" color={theme.palette.secondary.main}
                                 onClick={() => navigate('/calendario', { state: { initialDate: dayjs().toISOString() } })} />
                         </Grid>
-                        <Grid item xs={12} sm={6} md={3}>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                             <MiniStatCard icon={<CalendarCheck size={22} />} value={totalAulasNoCronograma} label={`🎓 Aulas ${currentYear}`} color={theme.palette.success.main}
                                 onClick={() => navigate('/analise-aulas')} />
                         </Grid>
-                        <Grid item xs={12} sm={6} md={3}>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                             <MiniStatCard icon={<CalendarCheck size={22} />} value={totalRevisoesNoCronograma} label={`📖 Revisões ${currentYear}`} color={theme.palette.warning.main}
                                 onClick={() => navigate('/analise-aulas')} />
                         </Grid>
-                        <Grid item xs={12} sm={6} md={3}>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                             <MiniStatCard icon={<ClipboardList size={22} />} value={totalProvasNoAno} label={`📝 Provas ${currentYear}`} color="#f44336"
                                 onClick={() => navigate('/analise-aulas', { state: { scrollTo: 'provas' } })} />
                         </Grid>
-                        <Grid item xs={12} sm={6} md={3}>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                             <MiniStatCard icon={<FileText size={22} />} value={propostasPendentes} label="Pendentes" color={theme.palette.error.main}
                                 onClick={() => navigate('/gerenciar-aprovacoes')} />
                         </Grid>
-                        <Grid item xs={12} sm={6} md={3}>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                             <MiniStatCard icon={<CalendarOff size={22} />} value={totalEventosNoCronograma} label={`Eventos ${currentYear}`} color={theme.palette.primary.main}
                                 onClick={() => navigate('/analise-eventos')} />
                         </Grid>
                     </>
                 ) : userInfo?.role === 'tecnico' ? (
                     <>
-                        <Grid item xs={12} sm={6} md={3}>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                             <MiniStatCard icon={<Clock size={22} />} value={aulasOficiaisHoje.length} label="🎓 Aulas Hoje" color={theme.palette.info.main}
                                 onClick={() => navigate('/calendario', { state: { initialDate: dayjs().toISOString() } })} />
                         </Grid>
-                        <Grid item xs={12} sm={6} md={3}>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                             <MiniStatCard icon={<BookOpen size={22} />} value={revisoesOficiaisHoje.length} label="📋 Revisões Cronograma" color={theme.palette.warning.main}
                                 onClick={() => navigate('/calendario', { state: { initialDate: dayjs().toISOString() } })} />
                         </Grid>
-                        <Grid item xs={12} sm={6} md={3}>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                             <MiniStatCard icon={<CalendarCheck size={22} />} value={revisoesTecnicoHoje.length} label="📖 Agenda Técnico Hoje" color={theme.palette.secondary.main}
                                 onClick={() => navigate('/revisoes')} />
                         </Grid>
-                        <Grid item xs={12} sm={6} md={3}>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                             <MiniStatCard icon={<UserCheck size={22} />} value={minhasPropostasCount} label="Minhas Propostas" color={theme.palette.primary.main}
                                 onClick={() => navigate('/minhas-propostas')} />
                         </Grid>
                     </>
                 ) : (
-                    <Grid item xs={12} sm={6} md={3}>
+                    <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                         <MiniStatCard icon={<Clock size={22} />} value={aulasHoje} label="Aulas Hoje" color={theme.palette.info.main} />
                     </Grid>
                 )}
@@ -659,7 +659,7 @@ const PaginaInicial = ({ userInfo }) => {
             {userInfo?.role === 'tecnico' && (
                 <Grid container spacing={2} sx={{ mb: 3 }}>
                     {/* Coluna esquerda: Cronograma Oficial com filtro de labs */}
-                    <Grid item xs={12} md={6}>
+                    <Grid size={{ xs: 12, md: 6 }}>
                         <Paper elevation={2} sx={{ overflow: 'hidden', height: '100%', borderLeft: '5px solid #1E7EC8' }}>
                             <Box sx={{ px: 2, py: 1.5, bgcolor: 'info.main', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                                 <Box display="flex" alignItems="center" gap={1}>
@@ -968,7 +968,7 @@ const PaginaInicial = ({ userInfo }) => {
                     </Grid>
 
                     {/* Coluna direita: Agenda Privada do Técnico */}
-                    <Grid item xs={12} md={6}>
+                    <Grid size={{ xs: 12, md: 6 }}>
                         <Paper elevation={2} sx={{ overflow: 'hidden', height: '100%', borderLeft: '5px solid #F5C518' }}>
                             <Box sx={{ px: 2, py: 1.5, bgcolor: 'secondary.main', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                                 <Box display="flex" alignItems="center" gap={1}>

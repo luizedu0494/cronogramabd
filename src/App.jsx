@@ -941,15 +941,15 @@ function App() {
                             }
                         }}
                     >
-                        {navMenuItems.filter(Boolean).map((item, idx) => {
+                        {navMenuItems.filter(Boolean).flatMap((item, idx) => {
                             if (item.type === Divider) {
                                 return <Divider key={`desk-div-${idx}`} sx={{ my: 0.5 }} />;
                             }
 
                             if (item.key === 'gerenciar-menu') {
-                                return (
-                                    <React.Fragment key="desk-gerenciar-fragment">
+                                return [
                                         <MenuItem
+                                            key="desk-gerenciar-toggle"
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 setGerenciarExpandedMobile(prev => !prev);
@@ -961,8 +961,8 @@ function App() {
                                                 <ListItemText primary="Gestão & Administração" primaryTypographyProps={{ fontWeight: 600, fontSize: '0.9rem' }} />
                                             </Box>
                                             {gerenciarExpandedMobile ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                                        </MenuItem>
-                                        <Collapse in={gerenciarExpandedMobile} timeout="auto" unmountOnExit sx={{ pl: 2 }}>
+                                        </MenuItem>,
+                                        <Collapse key="desk-gerenciar-collapse" in={gerenciarExpandedMobile} timeout="auto" unmountOnExit sx={{ pl: 2 }}>
                                             <MenuItem component={Link} to="/gerenciar-aprovacoes" onClick={handleMenuClose}>
                                                 <ListItemIcon>
                                                     <Badge badgeContent={pendingProposalsCount} color="error">
@@ -1036,8 +1036,7 @@ function App() {
                                                 </MenuItem>
                                             </Collapse>
                                         </Collapse>
-                                    </React.Fragment>
-                                );
+                                ];
                             }
 
                             return item;
