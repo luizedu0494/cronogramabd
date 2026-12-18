@@ -19,8 +19,30 @@ interface WebhookPayload {
   record: NotificationRecord;
 }
 
+function safeEqual(a: string | null, b: string): boolean {
+  if (!a || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
 serve(async (req: Request) => {
   try {
+    const webhookSecret = Deno.env.get('WEBHOOK_SECRET');
+    if (!webhookSecret) {
+      return new Response(JSON.stringify({ error: 'WEBHOOK_SECRET não configurada no servidor' }), { status: 500 });
+    }
+
+    const headerSecret = req.headers.get('x-webhook-secret');
+    const authHeader = req.headers.get('authorization');
+    const bearerSecret = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+
+    if (!safeEqual(headerSecret, webhookSecret) && !safeEqual(bearerSecret, webhookSecret)) {
+      return new Response(JSON.stringify({ error: 'Não autorizado' }), { status: 401 });
+    }
+
     const payload: WebhookPayload = await req.json();
     const notificacao = payload.record;
 

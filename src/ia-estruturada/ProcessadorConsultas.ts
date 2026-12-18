@@ -1,8 +1,8 @@
 import ClassificadorIntencao, { TIPOS_INTENCAO } from './ClassificadorIntencao';
 import ExtratorParametros, { ParametrosExtraidos } from './ExtratorParametros';
 import dayjs from 'dayjs';
+import { supabase } from '../supabaseConfig';
 
-const GROQ_API_KEY = import.meta.env.VITE_GROQ_API_KEY;
 const GROQ_MODEL = 'llama-3.1-8b-instant';
 
 export interface CriteriosBusca {
@@ -222,9 +222,15 @@ class ProcessadorConsultas {
 
     try {
       // 1. Tenta chamar via Serverless Function /api/groq (produção segura)
+      const { data: { session } } = await supabase.auth.getSession();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (session?.access_token) {
+        headers['Authorization'] = `Bearer ${session.access_token}`;
+      }
+
       const response = await fetch('/api/groq', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ payload }),
       });
 

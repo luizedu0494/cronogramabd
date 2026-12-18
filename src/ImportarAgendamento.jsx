@@ -193,16 +193,12 @@ async function extrairTexto(file) {
     throw new Error(`Formato não suportado: ${file.name}`);
 }
 
-// ─── Interpretação via Claude API ─────────────────────────────────────────────
+// ─── Interpretação via Groq Proxy (/api/groq) ─────────────────────────────────
 
-// Reutiliza exatamente a mesma chave e modelo já configurados no projeto (ProcessadorConsultas.js)
-const GROQ_API_KEY = import.meta.env.VITE_GROQ_API_KEY;
 const GROQ_MODEL = 'llama-3.1-8b-instant';
 const LABS_PARA_IA = LISTA_LABORATORIOS.map(l => `${l.id} (${l.name})`).join(', ');
 
 async function interpretarComIA(textoExtraido, nomeArquivo, onProgress) {
-    if (!GROQ_API_KEY) throw new Error('Chave VITE_GROQ_API_KEY não encontrada no .env');
-
     onProgress('Enviando para interpretação com IA...');
 
     // Groq llama-3.3-70b suporta ~128k tokens, mas limitamos a ~12k chars de texto
@@ -241,9 +237,15 @@ REGRAS:
         ],
     };
 
+    const { data: { session } } = await supabase.auth.getSession();
+    const headers = { 'Content-Type': 'application/json' };
+    if (session?.access_token) {
+        headers['Authorization'] = `Bearer ${session.access_token}`;
+    }
+
     let response = await fetch('/api/groq', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ payload }),
     });
 

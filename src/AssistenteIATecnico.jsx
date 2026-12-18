@@ -120,9 +120,15 @@ function AssistenteIATecnico({ userInfo, currentUser, mode }) {
                 response_format: { type: 'json_object' }
             };
 
+            const { data: { session } } = await supabase.auth.getSession();
+            const headers = { 'Content-Type': 'application/json' };
+            if (session?.access_token) {
+                headers['Authorization'] = `Bearer ${session.access_token}`;
+            }
+
             const response = await fetch('/api/groq', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers,
                 body: JSON.stringify({ payload })
             });
 

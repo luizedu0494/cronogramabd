@@ -17,13 +17,66 @@ function isRateLimited(ip) {
   return false;
 }
 
-export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+function setCorsHeaders(req, res) {
+  const origin = req.headers.origin;
+  const allowedOrigin = process.env.ALLOWED_ORIGIN;
+  const isAllowed =
+    origin &&
+    ((allowedOrigin && origin === allowedOrigin) ||
+      /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin) ||
+      /^http:\/\/localhost(:\d+)?$/i.test(origin));
+
+  if (isAllowed) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+}
+
+async function verifySupabaseSession(authHeader) {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return { ok: false, status: 401, error: 'Token de autorização ausente ou malformatado.' };
+  }
+  const token = authHeader.slice(7).trim();
+  if (!token) {
+    return { ok: false, status: 401, error: 'Token de autorização vazio.' };
+  }
+
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return { ok: false, status: 500, error: 'Configuração do Supabase ausente no servidor.' };
+  }
+
+  const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    method: 'GET',
+    headers: {
+      apikey: supabaseAnonKey,
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!userRes.ok) {
+    return { ok: false, status: 401, error: 'Sessão inválida ou expirada.' };
+  }
+  return { ok: true };
+}
+
+export default async function handler(req, res) {
+  setCorsHeaders(req, res);
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
+  }
+
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Método não permitido.' });
+  }
+
+  const authCheck = await verifySupabaseSession(req.headers.authorization);
+  if (!authCheck.ok) {
+    return res.status(authCheck.status).json({ error: authCheck.error });
   }
 
   const clientIp = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown';
@@ -33,7 +86,7 @@ export default async function handler(req, res) {
 
   const groqApiKey = process.env.GROQ_API_KEY || process.env.VITE_GROQ_API_KEY;
   if (!groqApiKey) {
-    return res.status(500).json({ error: 'Chave GROQ_API_KEY ou VITE_GROQ_API_KEY não configurada no ambiente do servidor.' });
+    return res.status(500).json({ error: 'Chave GROQ_API_KEY não configurada no ambiente do servidor.' });
   }
 
   try {

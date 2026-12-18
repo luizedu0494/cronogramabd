@@ -46,9 +46,15 @@ function AnaliseEstatisticas() {
 
 Forneça um resumo executivo claro, profissional e sucinto (até 3 parágrafos) com destaques e recomendações para a gestão dos laboratórios.`;
 
+            const { data: { session } } = await supabase.auth.getSession();
+            const headers = { 'Content-Type': 'application/json' };
+            if (session?.access_token) {
+                headers['Authorization'] = `Bearer ${session.access_token}`;
+            }
+
             const response = await fetch('/api/groq', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers,
                 body: JSON.stringify({
                     payload: {
                         model: 'llama-3.1-8b-instant',

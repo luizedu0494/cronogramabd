@@ -10,6 +10,7 @@
   <a href="#demonstracao-visual-e-gifs">Demonstrações</a> •
   <a href="#recursos-e-funcionalidades">Recursos</a> •
   <a href="#tecnologias-usadas">Tecnologias</a> •
+  <a href="#seguranca-e-lgpd">Segurança & LGPD</a> •
   <a href="#executar-e-configurar-localmente">Executar Localmente</a>
 </p>
 
@@ -189,6 +190,23 @@ npx vitest run
 ```bash
 npm run build
 ```
+
+---
+
+## <a id="seguranca-e-lgpd"></a><img src="https://api.iconify.design/lucide:lock.svg?color=%231E7EC8" width="22" height="22" style="vertical-align: sub;" /> Segurança & Privacidade (LGPD)
+
+O projeto conta com controles técnicos de segurança e artefatos de governança alinhados à **LGPD (Lei nº 13.709/2018)** e às resoluções da ANPD:
+
+- **Controle de Acesso e RLS (Supabase)**: Políticas de menor privilégio por operação e perfil em [20261218_harden_rls_policies.sql](./supabase/migrations/20261218_harden_rls_policies.sql), mantendo acesso público apenas para consulta da grade no modo visitante.
+- **Proteção de Endpoints Serverless (`/api/*` e Edge Functions)**:
+  - Proxy de IA ([api/groq.js](./api/groq.js)) exige sessão autenticada do Supabase (`Bearer` token), CORS restrito por origem (`ALLOWED_ORIGIN`) e chave `GROQ_API_KEY` isolada exclusivamente no servidor (sem prefixo `VITE_`).
+  - Webhooks ([api/telegram-webhook.js](./api/telegram-webhook.js), [api/send-notification.js](./api/send-notification.js) e [despachar-notificacao](./supabase/functions/despachar-notificacao/index.ts)) utilizam segredos obrigatórios com comparação em tempo constante e escape HTML.
+- **Retenção, Expurgo e Anonimização (DSAR)**: Funções `anonimizar_usuario_lgpd(target_uid)` e `expurgar_dados_expirados_lgpd()` em [20261218_lgpd_retention_anonymization.sql](./supabase/migrations/20261218_lgpd_retention_anonymization.sql) (90 dias para notificações lidas, 180 dias para logs, 24h para vínculos pendentes do Telegram).
+- **Documentação de Governança (`.lgpd/`)**:
+  - [STATUS.md](./.lgpd/STATUS.md) — estado atual e escopo verificado;
+  - [data-map.md](./.lgpd/data-map.md), [legal-basis.md](./.lgpd/legal-basis.md) e [gaps.md](./.lgpd/gaps.md) — inventário de dados, bases legais e gaps;
+  - [ROPA.md](./.lgpd/ROPA.md), [ripd-cronolab.md](./.lgpd/RIPD/ripd-cronolab.md) e [privacy-policy-v1.md](./.lgpd/policies/privacy-policy-v1.md) — minutas de ROPA, RIPD e Política de Privacidade;
+  - [encarregado.md](./.lgpd/encarregado.md), [vendors.md](./.lgpd/vendors/vendors.md), [transfers.md](./.lgpd/transfers/transfers.md), [retention.md](./.lgpd/retention.md), [dsar-workflow.md](./.lgpd/dsar/dsar-workflow.md) e [runbook.md](./.lgpd/incidents/runbook.md).
 
 ---
 

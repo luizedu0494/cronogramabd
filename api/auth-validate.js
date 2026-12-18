@@ -11,11 +11,19 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: 'Token de autorização ausente ou malformatado.' });
   }
 
-  const token = authHeader.split('Bearer ')[1];
+  const token = authHeader.slice(7).trim();
+  if (!token) {
+    return res.status(401).json({ error: 'Token de autorização vazio.' });
+  }
+
+  const firebaseApiKey = process.env.FIREBASE_WEB_API_KEY;
+  if (!firebaseApiKey) {
+    return res.status(500).json({ error: 'FIREBASE_WEB_API_KEY não configurada no servidor.' });
+  }
 
   try {
     // Validação usando endpoint público de verificação de token Firebase ou Admin SDK
-    const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${process.env.FIREBASE_WEB_API_KEY}`, {
+    const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${firebaseApiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ idToken: token })

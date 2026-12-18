@@ -1,28 +1,8 @@
-import { ChatGroq } from "@langchain/groq";
-import { TODAS_FERRAMENTAS_LANGCHAIN } from "../ia-estruturada/langchainTools";
-
-const GROQ_API_KEY = import.meta.env.VITE_GROQ_API_KEY;
-
 class LangChainService {
   constructor() {
     this.model = null;
     this.modelWithTools = null;
-
-    if (GROQ_API_KEY) {
-      try {
-        this.model = new ChatGroq({
-          apiKey: GROQ_API_KEY,
-          model: "llama-3.1-8b-instant",
-          temperature: 0.3,
-        });
-
-        if (this.model.bindTools) {
-          this.modelWithTools = this.model.bindTools(TODAS_FERRAMENTAS_LANGCHAIN);
-        }
-      } catch (err) {
-        console.warn("LangChain ChatGroq não pôde ser inicializado:", err);
-      }
-    }
+    // Chave da Groq não deve ser exposta no frontend (usar proxy /api/groq).
   }
 
   /**

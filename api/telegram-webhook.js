@@ -1,24 +1,49 @@
+import crypto from 'node:crypto';
 import dotenv from 'dotenv';
 dotenv.config();
 
+function escapeHtml(text) {
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 export default async function handler(req, res) {
-  // Configurar CORS
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  const origin = req.headers.origin;
+  const allowedOrigin = process.env.ALLOWED_ORIGIN;
+  const isAllowed =
+    origin &&
+    ((allowedOrigin && origin === allowedOrigin) ||
+      /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin) ||
+      /^http:\/\/localhost(:\d+)?$/i.test(origin));
+  if (isAllowed) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Telegram-Bot-Api-Secret-Token');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
   }
 
-  const token = process.env.VITE_TELEGRAM_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.VITE_TELEGRAM_CHAT_ID || process.env.TELEGRAM_CHAT_ID;
+  const token = process.env.TELEGRAM_BOT_TOKEN || process.env.VITE_TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID || process.env.VITE_TELEGRAM_CHAT_ID;
 
   if (req.method === 'GET') {
     return res.status(200).json({
       status: 'online',
-      botConfigured: Boolean(token),
-      chatConfigured: Boolean(chatId),
       timestamp: new Date().toISOString(),
     });
   }
@@ -26,14 +51,21 @@ export default async function handler(req, res) {
   if (req.method === 'POST') {
     try {
       const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
-      if (webhookSecret) {
-        const incomingSecret = req.headers['x-telegram-bot-api-secret-token'] || req.headers['authorization'];
-        if (incomingSecret !== webhookSecret && incomingSecret !== `Bearer ${webhookSecret}`) {
-          return res.status(401).json({ error: 'Acesso não autorizado ao webhook' });
-        }
+      if (!webhookSecret) {
+        return res.status(500).json({ error: 'TELEGRAM_WEBHOOK_SECRET não configurada no servidor.' });
       }
 
-      const { mensagem, tipo, dados } = req.body || {};
+      const headerSecret = req.headers['x-telegram-bot-api-secret-token'];
+      const authHeader = req.headers['authorization'];
+      const bearerSecret = typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
+        ? authHeader.slice(7).trim()
+        : '';
+
+      if (!safeEqual(headerSecret, webhookSecret) && !safeEqual(bearerSecret, webhookSecret)) {
+        return res.status(401).json({ error: 'Acesso não autorizado ao webhook' });
+      }
+
+      const { mensagem } = req.body || {};
 
       if (!mensagem) {
         return res.status(400).json({ error: 'Parâmetro mensagem é obrigatório' });
@@ -50,7 +82,7 @@ export default async function handler(req, res) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           chat_id: chatId,
-          text: mensagem,
+          text: escapeHtml(mensagem),
           parse_mode: 'HTML',
         }),
       });

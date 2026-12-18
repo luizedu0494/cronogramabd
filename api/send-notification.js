@@ -1,8 +1,26 @@
 // Em: seu-projeto/api/send-notification.js
 
+import crypto from 'node:crypto';
 import Brevo from '@getbrevo/brevo';
 import admin from 'firebase-admin';
 import dayjs from 'dayjs'; // Certifique-se de ter 'dayjs' no package.json da raiz do projeto
+
+function escapeHtml(text) {
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 // --- Configuração do Firebase Admin ---
 // Garante que o app admin só seja inicializado uma vez
@@ -40,8 +58,14 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Método não permitido. Use POST.' });
   }
 
-  const clientSecret = req.headers['x-app-secret-key']; // Ou req.body.secretKey
-  if (clientSecret !== process.env.MY_APP_SECRET_KEY) {
+  const expectedSecret = process.env.MY_APP_SECRET_KEY;
+  if (!expectedSecret) {
+    console.error("MY_APP_SECRET_KEY não configurada no servidor.");
+    return res.status(500).json({ error: 'Configuração de segurança ausente no servidor.' });
+  }
+
+  const clientSecret = req.headers['x-app-secret-key'];
+  if (!safeEqual(clientSecret, expectedSecret)) {
     console.warn("Acesso não autorizado ao endpoint de notificação.");
     return res.status(403).json({ error: 'Não autorizado.' });
   }
@@ -94,15 +118,15 @@ export default async function handler(req, res) {
       
       const emailSubject = `Nova Designação: ${aulaDetails.assunto || "Aula/Revisão"} no Laboratório`;
       const emailBodyHtml = `
-        <p>Olá ${userName},</p>
+        <p>Olá ${escapeHtml(userName)},</p>
         <p>Você foi designado(a) para uma nova atividade no cronograma do laboratório:</p>
         <ul>
-          <li><strong>Atividade:</strong> ${aulaDetails.assunto || "Não especificado"} (${aulaDetails.tipoAtividade || ""})</li>
-          <li><strong>Laboratório:</strong> ${aulaDetails.laboratorioSelecionado || "Não especificado"}</li>
-          <li><strong>Data:</strong> ${dataFmt}</li>
-          <li><strong>Horário:</strong> ${horarioFmt}</li>
-          ${aulaDetails.observacoes ? `<li><strong>Observações:</strong> ${aulaDetails.observacoes}</li>` : ""}
-          ${aulaDetails.propostaPorNome || aulaDetails.propostaPorEmail ? `<li><strong>Proposto por:</strong> ${aulaDetails.propostaPorNome || aulaDetails.propostaPorEmail}</li>` : ""}
+          <li><strong>Atividade:</strong> ${escapeHtml(aulaDetails.assunto || "Não especificado")} (${escapeHtml(aulaDetails.tipoAtividade || "")})</li>
+          <li><strong>Laboratório:</strong> ${escapeHtml(aulaDetails.laboratorioSelecionado || "Não especificado")}</li>
+          <li><strong>Data:</strong> ${escapeHtml(dataFmt)}</li>
+          <li><strong>Horário:</strong> ${escapeHtml(horarioFmt)}</li>
+          ${aulaDetails.observacoes ? `<li><strong>Observações:</strong> ${escapeHtml(aulaDetails.observacoes)}</li>` : ""}
+          ${aulaDetails.propostaPorNome || aulaDetails.propostaPorEmail ? `<li><strong>Proposto por:</strong> ${escapeHtml(aulaDetails.propostaPorNome || aulaDetails.propostaPorEmail)}</li>` : ""}
         </ul>
         <p>Por favor, verifique o cronograma no sistema para mais detalhes.</p>
         <p>Atenciosamente,<br>Sistema de Cronograma de Laboratórios</p>
