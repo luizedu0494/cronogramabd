@@ -90,7 +90,7 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
             base.hour(hFim).minute(mFim).second(0).millisecond(0).toISOString(),
         ];
     }, [formData.dataInicio, primeiroSlot]);
-    const { ocupacaoPorLab } = useOcupacao(ocupInicioISO, ocupFimISO, isEditMode ? aulaId : null);
+    const { ocupacaoPorLab, isError: ocupacaoErro } = useOcupacao(ocupInicioISO, ocupFimISO, isEditMode ? aulaId : null);
 
     const isCoordenador = userInfo?.role === 'coordenador';
     const [openConfirmModal, setOpenConfirmModal] = useState(false);
@@ -1118,7 +1118,16 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                     </Paper>
                 )}
 
-                <form onSubmit={(e) => { e.preventDefault(); prepareAndConfirm(); }}>
+                <form onSubmit={(e) => {
+                    e.preventDefault();
+                    if (ocupacaoErro) {
+                        setSnackbarMessage('Não foi possível verificar a ocupação dos laboratórios no banco. Tente novamente.');
+                        setSnackbarSeverity('error');
+                        setOpenSnackbar(true);
+                        return;
+                    }
+                    prepareAndConfirm();
+                }}>
                     <Grid container spacing={3} justifyContent="center">
                         <Grid item xs={12} md={6}>
                             <Paper
@@ -1314,7 +1323,12 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                     <Grid item xs={12} sm={6}>
                                         <FormControl fullWidth size="small" error={!!errors.horarioSlotString} disabled={!formData.dataInicio || (!secao1Completa && !isEditMode)} sx={{ minWidth: { xs: '100%', sm: 160 } }}>
                                             <InputLabel shrink notched>{isEditMode ? 'Horário *' : 'Horário(s) *'}</InputLabel>
-                                            {isEditMode ? (
+                                            {ocupacaoErro && (
+                                    <Alert severity="error" sx={{ mb: 1.5 }}>
+                                        Não foi possível verificar a ocupação no banco de dados. Recarregue ou aguarde antes de confirmar.
+                                    </Alert>
+                                )}
+                                {isEditMode ? (
                                                 /* EDIÇÃO: select simples, 1 horário */
                                                 <Select
                                                     name="horarioSlotString"
@@ -1443,6 +1457,11 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                     </Alert>
                                 )}
 
+                                {ocupacaoErro && (
+                                    <Alert severity="error" sx={{ mb: 1.5 }}>
+                                        Não foi possível verificar a ocupação no banco de dados. Recarregue ou aguarde antes de confirmar.
+                                    </Alert>
+                                )}
                                 {isEditMode ? (
                                     <Grid container spacing={1} sx={{ mt: 0.5 }}>
                                         <Grid item xs={5}>
@@ -1492,7 +1511,7 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                                 </FormControl>
                                             </Grid>
                                             <Grid item xs={6}>
-                                                <FormControl fullWidth size="small" disabled={!labSelection.tipo || !secaoDataCompleta} sx={{ minWidth: 160 }}>
+                                                <FormControl fullWidth size="small" disabled={!labSelection.tipo || !secaoDataCompleta || ocupacaoErro} sx={{ minWidth: 160 }}>
                                                     <InputLabel shrink notched>Laboratório(s) *</InputLabel>
                                                     <Select
                                                         multiple

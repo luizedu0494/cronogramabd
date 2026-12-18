@@ -51,6 +51,7 @@ export default function GerenciarLaboratorios() {
   // Estado do modal de desativação com análise de impacto (Fase 4)
   const [deactLab, setDeactLab] = useState(null);
   const [deactMotivo, setDeactMotivo] = useState('');
+  const [deactDataEfetiva, setDeactDataEfetiva] = useState('');
   const [deactLoading, setDeactLoading] = useState(false);
   const [deactConfirming, setDeactConfirming] = useState(false);
   const [deactError, setDeactError] = useState('');
@@ -165,35 +166,42 @@ export default function GerenciarLaboratorios() {
     }
   };
 
-  const openDesativar = async (lab) => {
-    if (typeof lab.dbId !== 'number') return;
-    setDeactLab(lab);
-    setDeactMotivo('');
-    setDeactError('');
-    setImpactItems([]);
-    setImpactAcoes({});
+  const carregarImpacto = async (labId, dataStr) => {
     setDeactLoading(true);
+    setDeactError('');
     try {
+      const aPartirDe = dataStr ? new Date(`${dataStr}T00:00:00`).toISOString() : new Date().toISOString();
       const { data, error } = await supabase.rpc('analisar_impacto_laboratorio', {
-        p_lab_id: lab.dbId,
-        p_a_partir_de: new Date().toISOString(),
+        p_lab_id: labId,
+        p_a_partir_de: aPartirDe,
       });
       if (error) throw error;
       const itens = data || [];
       setImpactItems(itens);
       const iniciais = {};
-      itens
-        .filter((i) => i.origem === 'aula')
-        .forEach((i) => {
+      itens.forEach((i) => {
+        if (i.origem === 'aula') {
           iniciais[i.id] = { acao: 'remanejar', destino_id: '' };
-        });
+        } else {
+          iniciais[i.id] = { acao: 'manter', destino_id: null };
+        }
+      });
       setImpactAcoes(iniciais);
     } catch (err) {
-      setFeedback({ severity: 'error', message: err.message || 'Erro ao analisar impacto.' });
-      setDeactLab(null);
+      setDeactError(err.message || 'Erro ao analisar impacto.');
     } finally {
       setDeactLoading(false);
     }
+  };
+
+  const openDesativar = async (lab) => {
+    if (typeof lab.dbId !== 'number') return;
+    setDeactLab(lab);
+    setDeactMotivo('');
+    setDeactDataEfetiva('');
+    setImpactItems([]);
+    setImpactAcoes({});
+    await carregarImpacto(lab.dbId, '');
   };
 
   const handleConfirmarDesativacao = async () => {
@@ -210,15 +218,21 @@ export default function GerenciarLaboratorios() {
     setDeactError('');
     setDeactConfirming(true);
     try {
-      const acoesPayload = aulasImpactadas.map((a) => ({
-        id: a.id,
-        acao: impactAcoes[a.id].acao,
-        destino_id: impactAcoes[a.id].acao === 'remanejar' ? Number(impactAcoes[a.id].destino_id) : null,
+      const acoesPayload = impactItems.map((item) => ({
+        id: item.id,
+        acao: impactAcoes[item.id]?.acao || (item.origem === 'aula' ? 'remanejar' : 'manter'),
+        destino_id:
+          item.origem === 'aula' && impactAcoes[item.id]?.acao === 'remanejar'
+            ? Number(impactAcoes[item.id].destino_id)
+            : null,
       }));
+      const aPartirDe = deactDataEfetiva
+        ? new Date(`${deactDataEfetiva}T00:00:00`).toISOString()
+        : new Date().toISOString();
       const { data, error } = await supabase.rpc('desativar_laboratorio', {
         p_lab_id: deactLab.dbId,
         p_motivo: deactMotivo.trim() || 'Desativado pela coordenação',
-        p_a_partir_de: new Date().toISOString(),
+        p_a_partir_de: aPartirDe,
         p_acoes: acoesPayload,
       });
       if (error) throw error;
@@ -425,6 +439,18 @@ export default function GerenciarLaboratorios() {
               onChange={(e) => setDeactMotivo(e.target.value)}
               fullWidth
             />
+            <TextField
+              label="Desativar a partir de (opcional — vazio = imediato)"
+              type="date"
+              InputLabelProps={{ shrink: true }}
+              value={deactDataEfetiva}
+              onChange={(e) => {
+                const novaData = e.target.value;
+                setDeactDataEfetiva(novaData);
+                if (deactLab?.dbId) carregarImpacto(deactLab.dbId, novaData);
+              }}
+              fullWidth
+            />
             {deactLoading ? (
               <Box display="flex" justifyContent="center" py={3}>
                 <CircularProgress size={28} />
@@ -477,7 +503,19 @@ export default function GerenciarLaboratorios() {
                                   <MenuItem value="cancelar">Cancelar aula</MenuItem>
                                 </Select>
                               ) : (
-                                <Typography variant="caption" color="text.secondary">Evento</Typography>
+                                <Select
+                                  size="small"
+                                  value={dec.acao || 'manter'}
+                                  onChange={(e) =>
+                                    setImpactAcoes((prev) => ({
+                                      ...prev,
+                                      [item.id]: { ...dec, acao: e.target.value, destino_id: null },
+                                    }))
+                                  }
+                                >
+                                  <MenuItem value="manter">Manter histórico</MenuItem>
+                                  <MenuItem value="cancelar">Cancelar evento</MenuItem>
+                                </Select>
                               )}
                             </TableCell>
                             <TableCell>

@@ -31,7 +31,7 @@ export function useOcupacao(inicioISO?: string | null, fimISO?: string | null, i
 
       if (error) {
         console.warn('Erro ao consultar ocupação no banco:', error.message);
-        return [];
+        throw error;
       }
       return data || [];
     },
@@ -63,6 +63,8 @@ export function useOcupacao(inicioISO?: string | null, fimISO?: string | null, i
     itens: query.data || [],
     ocupacaoPorLab,
     isLoading: query.isLoading,
+    isError: query.isError,
+    error: query.error,
     refetch: query.refetch,
     verificarLaboratorio,
   };

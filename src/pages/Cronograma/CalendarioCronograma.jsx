@@ -651,9 +651,13 @@ function CalendarioCronograma({ userInfo }) {
         const endISO = weekEnd.toISOString();
         
         try {
-            const [aulasRes, eventosRes, periodosRes] = await Promise.all([
+                const isPublic = !userInfo || userInfo?.role === 'visualizador';
+                const selectAulas = isPublic
+                    ? 'id, assunto, tipo_atividade, laboratorio, laboratorio_id, horario_slot, data_inicio, data_fim, status, is_revisao, tipo_revisao, tipo_revisao_label, is_prova, liga, observacoes, origem, created_at, updated_at, aula_cursos(curso)'
+                    : '*, aula_cursos(curso)';
+                const [aulasRes, eventosRes, periodosRes] = await Promise.all([
                 supabase.from('aulas')
-                    .select('*, aula_cursos(curso)')
+                    .select(selectAulas)
                     .gte('data_inicio', startISO)
                     .lte('data_inicio', endISO)
                     .order('data_inicio', { ascending: true }),

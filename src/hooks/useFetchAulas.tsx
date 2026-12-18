@@ -42,7 +42,11 @@ const useFetchAulas = (options: UseFetchAulasOptions = {}): UseFetchAulasReturn 
     setLoading(true);
     setError(null);
     try {
-      let query = supabase.from('aulas').select('*');
+      const { data: { session } } = await supabase.auth.getSession();
+      const selectCols = session?.user
+        ? '*'
+        : 'id, assunto, tipo_atividade, laboratorio, laboratorio_id, horario_slot, data_inicio, data_fim, status, is_revisao, tipo_revisao, tipo_revisao_label, is_prova, liga, observacoes, origem, created_at, updated_at';
+      let query = supabase.from('aulas').select(selectCols);
 
       if (statusFilter) {
         query = query.eq('status', statusFilter);
