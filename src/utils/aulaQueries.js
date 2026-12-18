@@ -1,6 +1,14 @@
 import { supabase } from '../supabaseConfig';
 import dayjs from 'dayjs';
 
+export const AULAS_PUBLIC_COLUMNS =
+  'id, assunto, tipo_atividade, laboratorio, laboratorio_id, horario_slot, data_inicio, data_fim, status, is_revisao, tipo_revisao, tipo_revisao_label, is_prova, liga, observacoes, origem, created_at, updated_at';
+
+export async function getAulasSelectCols() {
+  const { data: { session } } = await supabase.auth.getSession();
+  return session?.user ? '*' : AULAS_PUBLIC_COLUMNS;
+}
+
 /**
  * Realiza busca pontual de todas as aulas aprovadas para um dia específico.
  * @param {string|Date|dayjs.Dayjs} data - Data a ser consultada
@@ -15,9 +23,10 @@ export async function buscarAulasPorDia(data) {
   const fimStr = dayjs(dataStr).endOf('day').toISOString();
 
   try {
+    const selectCols = await getAulasSelectCols();
     const { data: aulas, error } = await supabase
       .from('aulas')
-      .select('*')
+      .select(selectCols)
       .gte('data_inicio', inicioStr)
       .lte('data_inicio', fimStr)
       .eq('status', 'aprovada');

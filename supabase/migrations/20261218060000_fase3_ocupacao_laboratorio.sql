@@ -37,7 +37,7 @@ AS $$
     TRUE
   FROM public.laboratorios l
   WHERE lower(trim(l.name)) = lower(trim(p_lab))
-    AND (l.ativo = FALSE OR (l.ativo_ate IS NOT NULL AND p_inicio::date > l.ativo_ate))
+    AND (l.ativo = FALSE OR (l.ativo_ate IS NOT NULL AND (p_inicio AT TIME ZONE 'America/Maceio')::date > l.ativo_ate))
 
   UNION ALL
 

@@ -134,9 +134,10 @@ ON CONFLICT (lower(trim(name))) DO UPDATE SET
   sigla = COALESCE(public.laboratorios.sigla, EXCLUDED.sigla),
   ordem = EXCLUDED.ordem;
 
--- 5. Coluna aulas.laboratorio_id (INTEGER para casar com laboratorios.id) + backfill
+-- 5. Coluna aulas.laboratorio_id (INTEGER para casar com laboratorios.id) + professor_nome + backfill
 ALTER TABLE public.aulas
-  ADD COLUMN IF NOT EXISTS laboratorio_id INTEGER REFERENCES public.laboratorios(id) ON DELETE SET NULL;
+  ADD COLUMN IF NOT EXISTS laboratorio_id INTEGER REFERENCES public.laboratorios(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS professor_nome TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_aulas_laboratorio_id ON public.aulas (laboratorio_id);
 

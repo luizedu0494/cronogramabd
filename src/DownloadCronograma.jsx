@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { supabase } from './supabaseConfig';
+import { getAulasSelectCols } from './utils/aulaQueries';
 import {
     Button, Container, Paper, Typography, Box, CircularProgress, Alert, Snackbar,
     FormControl, InputLabel, Select, MenuItem, TextField, Grid, OutlinedInput, Chip,
@@ -156,9 +157,10 @@ function DownloadCronograma() {
     const buscarAulas = async (inicio, fim) => {
         if (!filtros.incluirAulas) return [];
 
+        const selectCols = await getAulasSelectCols();
         let queryBuilder = supabase
             .from('aulas')
-            .select('*')
+            .select(selectCols)
             .eq('status', 'aprovada')
             .gte('data_inicio', inicio.toISOString())
             .lte('data_inicio', fim.toISOString())
