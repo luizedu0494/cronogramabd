@@ -10,9 +10,17 @@ export default defineConfig(({ command } ) => {
       react(),
     ],
     build: {
+      chunkSizeWarningLimit: 1000,
       rollupOptions: {
-
-      }
+        output: {
+          manualChunks: {
+            'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+            'mui-vendor': ['@mui/material', '@mui/icons-material', '@mui/x-date-pickers'],
+            'supabase-vendor': ['@supabase/supabase-js'],
+            'charts-vendor': ['chart.js', 'react-chartjs-2'],
+          },
+        },
+      },
     },
     test: {
       environment: 'jsdom',

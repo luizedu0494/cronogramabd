@@ -960,7 +960,7 @@ function CalendarioCronograma({ userInfo }) {
             <Container maxWidth="xl" sx={{ mt: 4, mb: 4, color: 'text.primary' }}>
                 <Paper elevation={3} sx={{ p: 2, mb: 3, borderRadius: 2 }}>
                     <Grid container spacing={2} alignItems="center">
-                        <Grid size={{ xs: 12, md: 4 }}>
+                        <Grid size={{ xs: 12, md: 3 }}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                                 <Typography variant="h5" fontWeight="bold" color="primary" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                     <CalendarIcon /> Cronograma
@@ -1000,7 +1000,7 @@ function CalendarioCronograma({ userInfo }) {
                             
                             <Tooltip title={viewMode === 'day' ? "Próximo Dia" : "Próxima Semana"}><IconButton onClick={handleNext}><ChevronRight /></IconButton></Tooltip>
                         </Grid>
-                        <Grid size={{ xs: 12, md: 5 }} sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <Grid size={{ xs: 12, md: 5 }} sx={{ display: 'flex', justifyContent: { xs: 'center', md: 'flex-end' }, gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
                             <FormControl size="small" sx={{ minWidth: 130 }}>
                                 <InputLabel>Exibir Tipo</InputLabel>
                                 <Select
@@ -1163,7 +1163,7 @@ function CalendarioCronograma({ userInfo }) {
                                 </Grid>
                                 <Grid size={{ xs: 12, sm: 6, md: 3 }} sx={{ width: '100%', flexBasis: { xs: '100%', sm: '50%', md: '25%' } }}>
                                     <FormControl fullWidth size="small" sx={{ minWidth: { xs: '100%', sm: 170 }, width: '100%' }}>
-                                        <InputLabel shrink notched>Laboratórios</InputLabel>
+                                        <InputLabel shrink>Laboratórios</InputLabel>
                                         <Select 
                                             multiple 
                                             value={filtros.laboratorio} 
@@ -1203,7 +1203,7 @@ function CalendarioCronograma({ userInfo }) {
                                 <Grid size={{ xs: 12, sm: 6, md: 3 }} sx={{ width: '100%', flexBasis: { xs: '100%', sm: '50%', md: '25%' } }}>
                                     <Tooltip title={abaCalendario === 'grade' ? "Filtro de Cursos não se aplica à Grade de Disponibilidade" : ""}>
                                         <FormControl fullWidth size="small" disabled={abaCalendario === 'grade'} sx={{ minWidth: { xs: '100%', sm: 150 }, width: '100%' }}>
-                                            <InputLabel shrink notched>Cursos</InputLabel>
+                                            <InputLabel shrink>Cursos</InputLabel>
                                             <Select 
                                                 multiple 
                                                 value={filtros.cursos} 
@@ -1247,7 +1247,7 @@ function CalendarioCronograma({ userInfo }) {
                                 <Grid size={{ xs: 12, sm: 6, md: 1.5 }} sx={{ width: '100%', flexBasis: { xs: '100%', sm: '50%', md: '12.5%' } }}>
                                     <Tooltip title={abaCalendario === 'grade' ? "Filtro de Turno não se aplica à Grade de Disponibilidade" : ""}>
                                         <FormControl fullWidth size="small" disabled={abaCalendario === 'grade'} sx={{ minWidth: { xs: '100%', sm: 130 }, width: '100%' }}>
-                                            <InputLabel shrink notched>Turno</InputLabel>
+                                            <InputLabel shrink>Turno</InputLabel>
                                             <Select 
                                                 multiple 
                                                 value={filtros.turno} 
