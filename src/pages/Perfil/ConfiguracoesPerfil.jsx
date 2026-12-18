@@ -20,7 +20,7 @@ function ConfiguracoesPerfil() {
     const [openSnackbar, setOpenSnackbar] = useState(false);
     const [snackbarMessage, setSnackbarMessage] = useState('');
     const [snackbarSeverity, setSnackbarSeverity] = useState('success');
-    
+
     const [pushAtivo, setPushAtivo] = useState(false);
     const [pushLoading, setPushLoading] = useState(false);
 
@@ -29,14 +29,7 @@ function ConfiguracoesPerfil() {
             setLoading(true);
             try {
                 const { data: { session } } = await supabase.auth.getSession();
-                let userEmail = session?.user?.email;
-
-                if (!userEmail) {
-                    const localSession = localStorage.getItem('cronolab_user_session');
-                    if (localSession) {
-                        userEmail = JSON.parse(localSession)?.email;
-                    }
-                }
+                const userEmail = session?.user?.email;
 
                 if (userEmail) {
                     const data = await userService.getUserProfile(userEmail);
@@ -80,7 +73,6 @@ function ConfiguracoesPerfil() {
 
                 const updated = { ...userProfile, name: editedName, photo_url: photoURL };
                 setUserProfile(updated);
-                localStorage.setItem('cronolab_user_session', JSON.stringify(updated));
 
                 setSnackbarMessage('Perfil atualizado com sucesso!');
                 setSnackbarSeverity('success');
@@ -108,7 +100,6 @@ function ConfiguracoesPerfil() {
 
                 const updated = { ...userProfile, photo_url: url };
                 setUserProfile(updated);
-                localStorage.setItem('cronolab_user_session', JSON.stringify(updated));
 
                 setSnackbarMessage('Foto de perfil atualizada com sucesso!');
                 setSnackbarSeverity('success');
@@ -117,7 +108,7 @@ function ConfiguracoesPerfil() {
         } catch (err) {
             console.error('Erro ao atualizar foto de perfil:', err);
         }
-    };    const handleTogglePush = async () => {
+    }; const handleTogglePush = async () => {
         setPushLoading(true);
         try {
             if (pushAtivo) {
@@ -147,7 +138,7 @@ function ConfiguracoesPerfil() {
                             body: 'Você receberá alertas instantâneos diretamente no seu computador ou dispositivo!',
                             icon: '/icons/icon-192x192.png'
                         });
-                    } catch (e) {}
+                    } catch (e) { }
                 } else {
                     setSnackbarMessage('Permissão de notificação negada no navegador. Ative as permissões ao lado da barra de endereço.');
                     setSnackbarSeverity('warning');
@@ -171,12 +162,12 @@ function ConfiguracoesPerfil() {
         <Container maxWidth="md">
             <Paper elevation={3} sx={{ p: 4, mt: 4, mb: 4 }}>
                 <Typography variant="h5" gutterBottom align="center" sx={{ mb: 3 }}>Configurações do Perfil</Typography>
-                
+
                 <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mb: 3, gap: 2 }}>
-                    <Avatar 
-                        src={photoURL} 
-                        imgProps={{ referrerPolicy: 'no-referrer', crossOrigin: 'anonymous' }} 
-                        sx={{ width: 100, height: 100 }} 
+                    <Avatar
+                        src={photoURL}
+                        imgProps={{ referrerPolicy: 'no-referrer', crossOrigin: 'anonymous' }}
+                        sx={{ width: 100, height: 100 }}
                     />
                     <UploadImagem
                         onUploadSucesso={handleUploadFotoSucesso}
@@ -191,7 +182,7 @@ function ConfiguracoesPerfil() {
                     </Grid>
                     <Grid item xs={12} sm={6}><TextField fullWidth label="Email" value={userProfile.email} disabled /></Grid>
                     <Grid item xs={12} sm={6}><TextField fullWidth label="Cargo" value={userProfile.role || 'Pendente'} disabled /></Grid>
-                    
+
 
                     <Grid item xs={12}>
                         <Divider sx={{ my: 1 }} />
@@ -199,9 +190,9 @@ function ConfiguracoesPerfil() {
                             <NotificationsIcon color="action" /> Notificações do Navegador / Área de Trabalho
                         </Typography>
                         <Alert severity={pushAtivo ? "success" : "info"} sx={{ mb: 2 }}>
-                            {pushAtivo 
-                              ? "✅ Notificações nativas do navegador estão ativas. Você receberá alertas em tempo real."
-                              : "Ative as notificações para receber alertas em tempo real sobre propostas, aprovações e trocas diretamente na sua área de trabalho."
+                            {pushAtivo
+                                ? "✅ Notificações nativas do navegador estão ativas. Você receberá alertas em tempo real."
+                                : "Ative as notificações para receber alertas em tempo real sobre propostas, aprovações e trocas diretamente na sua área de trabalho."
                             }
                         </Alert>
                         <Button
@@ -212,11 +203,11 @@ function ConfiguracoesPerfil() {
                             disabled={pushLoading}
                             fullWidth
                         >
-                            {pushLoading 
-                              ? 'Processando...' 
-                              : pushAtivo 
-                                ? 'Desativar Notificações do Navegador' 
-                                : 'Ativar Notificações do Navegador (Sem necessidade de Push Externo)'
+                            {pushLoading
+                                ? 'Processando...'
+                                : pushAtivo
+                                    ? 'Desativar Notificações do Navegador'
+                                    : 'Ativar Notificações do Navegador (Sem necessidade de Push Externo)'
                             }
                         </Button>
                     </Grid>
@@ -278,4 +269,4 @@ function ConfiguracoesPerfil() {
     );
 }
 
-export default ConfiguracoesPerfil;
+export default ConfiguracoesPerfil;

@@ -59,6 +59,8 @@ const AjudaFAQ = lazyWithRetry(() => import('./AjudaFAQ'));
 const ConfiguracoesPerfil = lazyWithRetry(() => import('./pages/Perfil/ConfiguracoesPerfil'));
 const PaginaInicial = lazyWithRetry(() => import('./pages/Cronograma/PaginaInicial'));
 const GerenciarPeriodos = lazyWithRetry(() => import('./pages/Gerenciar/GerenciarPeriodos'));
+const GerenciarLaboratorios = lazyWithRetry(() => import('./pages/Gerenciar/GerenciarLaboratorios'));
+const GerenciarProfessores = lazyWithRetry(() => import('./pages/Gerenciar/GerenciarProfessores'));
 const DownloadCronograma = lazyWithRetry(() => import('./DownloadCronograma'));
 const AnaliseAulas = lazyWithRetry(() => import('./pages/Gerenciar/AnaliseAulas'));
 const AnaliseEventos = lazyWithRetry(() => import('./pages/Gerenciar/AnaliseEventos'));
@@ -381,16 +383,9 @@ function App() {
                     const profile = await userService.upsertUser(session.user);
                     setUserProfileData(profile);
                 } else {
-                    const localSession = localStorage.getItem('cronolab_user_session');
-                    if (localSession) {
-                        const parsed = JSON.parse(localSession);
-                        setUser(parsed);
-                        const profile = await userService.getUserProfile(parsed.email);
-                        setUserProfileData(profile || parsed);
-                    } else {
-                        setUser(null);
-                        setUserProfileData(null);
-                    }
+                    localStorage.removeItem('cronolab_user_session');
+                    setUser(null);
+                    setUserProfileData(null);
                 }
             } catch (err) {
                 console.error("Erro ao verificar sessão Supabase:", err);
@@ -406,6 +401,9 @@ function App() {
                 setUser(session.user);
                 const profile = await userService.upsertUser(session.user);
                 setUserProfileData(profile);
+            } else if (event === 'SIGNED_OUT') {
+                setUser(null);
+                setUserProfileData(null);
             }
         });
 
@@ -488,58 +486,35 @@ function App() {
         try {
             if (isRegistering) {
                 // Registrar novo usuário no Supabase Auth
-                await userService.registerWithPassword(targetEmail, passwordInput, nameInput || targetEmail.split('@')[0]);
-                const newPendingUser = {
-                    uid: `usr_${Date.now()}`,
-                    name: nameInput || targetEmail.split('@')[0],
-                    email: targetEmail,
-                    role: null,
-                    status: 'pendente',
-                    approval_pending: true,
-                    approvalPending: true
-                };
-                await userService.upsertUser(newPendingUser);
-                localStorage.setItem('cronolab_user_session', JSON.stringify(newPendingUser));
-                setUser(newPendingUser);
-                setUserProfileData(newPendingUser);
+                const authData = await userService.registerWithPassword(targetEmail, passwordInput, nameInput || targetEmail.split('@')[0]);
+                if (authData?.user && authData?.session) {
+                    const profile = await userService.upsertUser({
+                        ...authData.user,
+                        user_metadata: {
+                            ...authData.user.user_metadata,
+                            full_name: nameInput || targetEmail.split('@')[0],
+                        },
+                    });
+                    setUser(authData.user);
+                    setUserProfileData(profile);
+                }
                 setSnackbarMessage("Conta criada com sucesso! Aguardando aprovação do Coordenador.");
                 setSnackbarSeverity("success");
                 setOpenSnackbar(true);
             } else {
-                // Tentar autenticação via Supabase Auth ou Perfil existente
-                try {
-                    await userService.loginWithPassword(targetEmail, passwordInput);
-                } catch (authErr) {
-                    console.log('Login via Supabase Auth direto:', authErr.message);
+                // Autenticação obrigatória via Supabase Auth (sem fallback local inseguro)
+                const authData = await userService.loginWithPassword(targetEmail, passwordInput);
+                const authUser = authData?.user;
+                if (!authUser) {
+                    throw new Error("Não foi possível autenticar sua sessão.");
                 }
 
-                const profile = await userService.getUserProfile(targetEmail);
-                
-                if (profile) {
-                    localStorage.setItem('cronolab_user_session', JSON.stringify(profile));
-                    setUser(profile);
-                    setUserProfileData(profile);
-                    setSnackbarMessage(`Bem-vindo, ${profile.name}!`); 
-                    setSnackbarSeverity("success"); 
-                    setOpenSnackbar(true);
-                } else {
-                    const newViewerUser = {
-                        uid: `usr_${Date.now()}`,
-                        name: targetEmail.split('@')[0],
-                        email: targetEmail,
-                        role: 'visualizador',
-                        status: 'aprovado',
-                        approval_pending: false,
-                        approvalPending: false
-                    };
-                    await userService.upsertUser(newViewerUser);
-                    localStorage.setItem('cronolab_user_session', JSON.stringify(newViewerUser));
-                    setUser(newViewerUser);
-                    setUserProfileData(newViewerUser);
-                    setSnackbarMessage("Conta criada com sucesso! Acesso à visualização do calendário liberado."); 
-                    setSnackbarSeverity("success"); 
-                    setOpenSnackbar(true);
-                }
+                const profile = await userService.upsertUser(authUser);
+                setUser(authUser);
+                setUserProfileData(profile);
+                setSnackbarMessage(`Bem-vindo, ${profile?.name || authUser.email}!`);
+                setSnackbarSeverity("success");
+                setOpenSnackbar(true);
             }
         } catch (err) {
             setSnackbarMessage(`Erro ao acessar: ${err.message}`); 
@@ -569,7 +544,7 @@ function App() {
     
     const handlePublicGuestAccess = () => {
         const guestUser = {
-            uid: `guest_visitor`,
+            uid: 'guest_visitor',
             name: 'Visitante (Aluno / Professor)',
             email: 'visitante@cesmac.edu.br',
             role: 'visualizador',
@@ -577,7 +552,6 @@ function App() {
             approval_pending: false,
             approvalPending: false
         };
-        localStorage.setItem('cronolab_user_session', JSON.stringify(guestUser));
         setUser(guestUser);
         setUserProfileData(guestUser);
         setSnackbarMessage("Acesso público ativado. Bem-vindo(a) ao Calendário!");
@@ -874,6 +848,14 @@ function App() {
                                                     <ListItemIcon><CalendarOff size={18} /></ListItemIcon>
                                                     <ListItemText primary="Períodos de Eventos" primaryTypographyProps={{ fontSize: '0.875rem' }} />
                                                 </MenuItem>
+                                                <MenuItem component={Link} to="/gerenciar-laboratorios" onClick={handleMenuClose} sx={{ minHeight: 42, borderRadius: 2, my: 0.2 }}>
+                                                    <ListItemIcon><FlaskConical size={18} /></ListItemIcon>
+                                                    <ListItemText primary="Laboratórios" primaryTypographyProps={{ fontSize: '0.875rem' }} />
+                                                </MenuItem>
+                                                <MenuItem component={Link} to="/gerenciar-professores" onClick={handleMenuClose} sx={{ minHeight: 42, borderRadius: 2, my: 0.2 }}>
+                                                    <ListItemIcon><UserCheck size={18} /></ListItemIcon>
+                                                    <ListItemText primary="Professores" primaryTypographyProps={{ fontSize: '0.875rem' }} />
+                                                </MenuItem>
                                                 <MenuItem component={Link} to="/importar-cronograma-externo" onClick={handleMenuClose} sx={{ minHeight: 42, borderRadius: 2, my: 0.2 }}>
                                                     <ListItemIcon><Download size={18} /></ListItemIcon>
                                                     <ListItemText primary="Importar Cronograma" primaryTypographyProps={{ fontSize: '0.875rem' }} />
@@ -999,6 +981,14 @@ function App() {
                                             <MenuItem component={Link} to="/gerenciar-periodos" onClick={handleMenuClose}>
                                                 <ListItemIcon><CalendarOff size={16} /></ListItemIcon>
                                                 <ListItemText primary="Períodos de Eventos" primaryTypographyProps={{ fontSize: '0.85rem' }} />
+                                            </MenuItem>
+                                            <MenuItem component={Link} to="/gerenciar-laboratorios" onClick={handleMenuClose}>
+                                                <ListItemIcon><FlaskConical size={16} /></ListItemIcon>
+                                                <ListItemText primary="Laboratórios" primaryTypographyProps={{ fontSize: '0.85rem' }} />
+                                            </MenuItem>
+                                            <MenuItem component={Link} to="/gerenciar-professores" onClick={handleMenuClose}>
+                                                <ListItemIcon><UserCheck size={16} /></ListItemIcon>
+                                                <ListItemText primary="Professores" primaryTypographyProps={{ fontSize: '0.85rem' }} />
                                             </MenuItem>
                                             <MenuItem component={Link} to="/importar-cronograma-externo" onClick={handleMenuClose}>
                                                 <ListItemIcon><Download size={16} /></ListItemIcon>
@@ -1138,6 +1128,8 @@ function App() {
                                         <Route path="/gerenciar-usuarios" element={<GerenciarUsuarios />} />
                                         <Route path="/gerenciar-avisos" element={<GerenciarAvisos />} />
                                         <Route path="/gerenciar-periodos" element={<GerenciarPeriodos />} />
+                                        <Route path="/gerenciar-laboratorios" element={<GerenciarLaboratorios />} />
+                                        <Route path="/gerenciar-professores" element={<GerenciarProfessores />} />
                                         <Route path="/gerenciar-eventos-avancado" element={<GerenciarEventosAvancado userInfo={userProfileData} />} />
                                         <Route path="/analise-aulas" element={<AnaliseAulas />} />
                                         <Route path="/analise-eventos" element={<AnaliseEventos />} />

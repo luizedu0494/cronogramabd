@@ -24,6 +24,7 @@ import 'dayjs/locale/pt-br';
 import isBetween from 'dayjs/plugin/isBetween';
 
 import { LISTA_LABORATORIOS, TIPOS_LABORATORIO } from '../../constants/laboratorios';
+import { useLaboratorios } from '../../hooks/useLaboratorios';
 import { supabase } from '../../supabaseConfig';
 
 import ProporAulaForm from '../../ProporAulaForm';
@@ -52,7 +53,8 @@ const TURNOS = ['Manhã', 'Tarde', 'Noite'];
 
 const STORAGE_KEY_FILTROS = 'cronograma_filtros_v1';
 
-const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isSelectionMode, isSelected, onToggleSelect }) => {
+const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSelectionMode, isSelected, onToggleSelect }) => {
+    const { porNome: labsPorNome } = useLaboratorios();
     const [expanded, setExpanded] = useState(false);
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [anchorEl, setAnchorEl] = useState(null);
@@ -70,11 +72,20 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isSelectionMode, isSe
         }).join(', ');
     }, [aula.cursos]);
 
+    const labObj = aula.laboratorio && labsPorNome ? labsPorNome.get(String(aula.laboratorio).trim().toLowerCase()) : null;
+    const labSigla = labObj?.sigla || (aula.laboratorio ? aula.laboratorio.slice(0, 10) : '');
+    const labDesativado = labObj && labObj.ativo === false;
+    const professorVisivel = !isPublicViewer ? (aula.professor_nome || (aula.isRevisao ? aula.professorRevisao : null)) : null;
+
     const horarioFormatado = useMemo(() => {
         const start = dayjs(aula.start);
         const end = dayjs(aula.end);
         return `${start.isValid() ? start.format('HH:mm') : '--:--'} - ${end.isValid() ? end.format('HH:mm') : '--:--'}`;
     }, [aula.start, aula.end]);
+    const horarioInicial = useMemo(() => {
+        const start = dayjs(aula.start);
+        return start.isValid() ? start.format('HH:mm') : '--:--';
+    }, [aula.start]);
 
     const handleCardClick = () => {
         if (isSelectionMode) { onToggleSelect(aula.id); return; }
@@ -184,16 +195,103 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isSelectionMode, isSe
                             }}
                         />
                     )}
-                    <Typography variant="subtitle2" fontWeight="bold" sx={{ color: 'text.primary', pr: isCoordenador ? 3 : 0 }}>{aula.title || 'Sem Título'}</Typography>
-                    <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>{horarioFormatado}</Typography>
+                    {isMobile ? (
+                        <>
+                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.5, mb: 0.3, pr: isCoordenador ? 3 : 0 }}>
+                                <Typography variant="caption" fontWeight={700} color="text.secondary">
+                                    {horarioInicial}{labSigla ? ` · ${labSigla}` : ''}
+                                </Typography>
+                                <Box sx={{ display: 'flex', gap: 0.4, alignItems: 'center' }}>
+                                    {(aula.cursos || []).slice(0, 3).map((c, i) => (
+                                        <Box
+                                            key={i}
+                                            sx={{
+                                                width: 8, height: 8, borderRadius: '50%',
+                                                bgcolor: CURSO_COLORS[typeof c === 'string' ? c : c?.value] || CURSO_COLORS.default,
+                                            }}
+                                        />
+                                    ))}
+                                </Box>
+                            </Box>
+                            <Typography variant="subtitle2" fontWeight="bold" noWrap sx={{ color: 'text.primary' }}>
+                                {aula.title || 'Sem Título'}
+                            </Typography>
+                        </>
+                    ) : (
+                        <>
+                            <Typography
+                                variant="subtitle2"
+                                fontWeight="bold"
+                                sx={{
+                                    color: 'text.primary',
+                                    pr: isCoordenador ? 3 : 0,
+                                    display: '-webkit-box',
+                                    WebkitLineClamp: 2,
+                                    WebkitBoxOrient: 'vertical',
+                                    overflow: 'hidden',
+                                }}
+                            >
+                                {aula.title || 'Sem Título'}
+                            </Typography>
+                            <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+                                {horarioFormatado}
+                            </Typography>
+                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mb: 0.5, alignItems: 'center' }}>
+                                {aula.laboratorio && (
+                                    <Chip
+                                        label={labDesativado ? `${aula.laboratorio} (Desativado)` : aula.laboratorio}
+                                        size="small"
+                                        variant="outlined"
+                                        color={labDesativado ? 'default' : 'primary'}
+                                        sx={{ fontSize: '0.68rem', height: 20 }}
+                                    />
+                                )}
+                                {(aula.cursos || []).slice(0, 2).map((c, i) => {
+                                    const val = typeof c === 'string' ? c : (c?.label || c?.name || '');
+                                    const label = LISTA_CURSOS.find(lc => lc.value === val)?.label || val;
+                                    return (
+                                        <Chip
+                                            key={i}
+                                            label={label}
+                                            size="small"
+                                            sx={{
+                                                fontSize: '0.65rem',
+                                                height: 20,
+                                                bgcolor: `${CURSO_COLORS[val] || CURSO_COLORS.default}22`,
+                                                color: 'text.primary',
+                                            }}
+                                        />
+                                    );
+                                })}
+                                {(aula.cursos || []).length > 2 && (
+                                    <Chip label={`+${aula.cursos.length - 2}`} size="small" sx={{ fontSize: '0.65rem', height: 20 }} />
+                                )}
+                            </Box>
+                            {professorVisivel && (
+                                <Typography variant="caption" color="text.secondary" display="block" noWrap>
+                                    <strong>Professor:</strong> {professorVisivel}
+                                </Typography>
+                            )}
+                            {aula.observacoes && aula.observacoes.trim() !== '' && (
+                                <Tooltip title={aula.observacoes}>
+                                    <Typography variant="caption" color="text.secondary" display="block" noWrap>
+                                        <strong>Obs.:</strong> {aula.observacoes}
+                                    </Typography>
+                                </Tooltip>
+                            )}
+                        </>
+                    )}
                     {/* Expand inline — só desktop */}
                     {!isMobile && (
                         <Collapse in={expanded && !isSelectionMode} timeout="auto" unmountOnExit>
                             <Divider sx={{ my: 1 }} />
                             <Typography variant="body2" sx={{ color: 'text.primary' }}><strong>Lab:</strong> {aula.laboratorio || 'N/A'}</Typography>
                             <Typography variant="body2" sx={{ color: 'text.primary' }}><strong>Cursos:</strong> {cursosNomes}</Typography>
-                            {aula.isRevisao && aula.professorRevisao && (
-                                <Typography variant="body2" sx={{ color: 'text.primary' }}><strong>Professor:</strong> {aula.professorRevisao}</Typography>
+                            {professorVisivel && (
+                                <Typography variant="body2" sx={{ color: 'text.primary' }}><strong>Professor:</strong> {professorVisivel}</Typography>
+                            )}
+                            {!isPublicViewer && aula.proposto_por_nome && (
+                                <Typography variant="body2" sx={{ color: 'text.secondary' }}><strong>Proposto por:</strong> {aula.proposto_por_nome}</Typography>
                             )}
                             {aula.observacoes && aula.observacoes.trim() !== '' && (
                                 <Typography variant="body2" sx={{ color: 'text.primary', mt: 0.5 }}>
@@ -250,12 +348,12 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isSelectionMode, isSe
                             <Typography variant="body2" fontWeight="medium">{horarioFormatado}</Typography>
                         </Box>
                     </Box>
-                    {aula.isRevisao && aula.professorRevisao && (
+                    {professorVisivel && (
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                             <SchoolIcon fontSize="small" sx={{ color: '#9c27b0' }} />
                             <Box>
                                 <Typography variant="caption" color="text.secondary">Professor responsável</Typography>
-                                <Typography variant="body2" fontWeight="medium">{aula.professorRevisao}</Typography>
+                                <Typography variant="body2" fontWeight="medium">{professorVisivel}</Typography>
                             </Box>
                         </Box>
                     )}
@@ -428,6 +526,7 @@ const DayColumn = ({ day, viewMode, aulasFiltradas, eventosFiltrados, periodosBl
                                 <AulaCard 
                                     key={aula.id} aula={aula}
                                     isCoordenador={userInfo?.role === 'coordenador'}
+                                    isPublicViewer={!userInfo || userInfo?.role === 'visualizador'}
                                     onEdit={(a) => { setAulaParaAcao(a); setIsEditModalOpen(true); }}
                                     onDelete={(a) => { setAulaParaAcao(a); setIsDeleteModalOpen(true); }}
                                     isSelectionMode={isSelectionMode} 

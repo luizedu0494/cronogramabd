@@ -8,6 +8,8 @@ import { supabase } from './supabaseConfig';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
 import { LISTA_LABORATORIOS } from './constants/laboratorios';
+import { useLaboratorios } from './hooks/useLaboratorios';
+import { useProfessores } from './hooks/useProfessores';
 import { LISTA_CURSOS } from './constants/cursos';
 import { BLOCOS_HORARIO } from './constants/horarios';
 import { useNavigate } from 'react-router-dom';
@@ -66,6 +68,8 @@ Para propostas:
 
 
 function AssistenteIATecnico({ userInfo, currentUser, mode }) {
+    const { ativos: labsAtivos } = useLaboratorios();
+    const { ativos: professoresAtivos } = useProfessores(Boolean(userInfo));
     const [mensagens, setMensagens] = useState([]);
     const [inputUsuario, setInputUsuario] = useState('');
     const [carregando, setCarregando] = useState(false);
@@ -273,7 +277,9 @@ function AssistenteIATecnico({ userInfo, currentUser, mode }) {
         setCarregando(true);
 
         try {
-            const contexto = `Cursos: ${LISTA_CURSOS.map(c => c.value).join(', ')}\nLaboratórios: ${LISTA_LABORATORIOS.map(l => l.id).join(', ')}\nHorários: ${BLOCOS_HORARIO.map(h => h.value).join(', ')}`;
+            const labsCtx = (labsAtivos.length > 0 ? labsAtivos : LISTA_LABORATORIOS).map(l => l.name).join(', ');
+            const profsCtx = professoresAtivos.map(p => p.nome).slice(0, 60).join(', ');
+            const contexto = `Cursos: ${LISTA_CURSOS.map(c => c.value).join(', ')}\nLaboratórios Ativos (R1/R4): ${labsCtx}\nProfessores Ativos: ${profsCtx || 'Nenhum cadastrado'}\nHorários: ${BLOCOS_HORARIO.map(h => h.value).join(', ')}\nRegras: Nunca desativar, excluir ou mesclar laboratórios/professores pela IA (somente leitura).`;
             const resultadoIA = await chamarGroqAPI(mensagemUsuario, contexto, mensagens);
 
             if (resultadoIA.erro) {

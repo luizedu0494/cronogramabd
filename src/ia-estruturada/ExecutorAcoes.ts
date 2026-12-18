@@ -2,6 +2,21 @@ import { supabase } from '../supabaseConfig';
 import dayjs from 'dayjs';
 import { registrarLogExclusao } from '../services/loggerService';
 import { LISTA_LABORATORIOS } from '../constants/laboratorios';
+import { supabase } from '../supabaseConfig';
+
+async function obterLabsAtivos() {
+  try {
+    const { data, error } = await supabase
+      .from('laboratorios')
+      .select('id, slug, name, tipo, ativo')
+      .eq('ativo', true)
+      .order('ordem', { ascending: true });
+    if (!error && data && data.length > 0) return data;
+  } catch {
+    // fallback offline abaixo
+  }
+  return LISTA_LABORATORIOS;
+}
 import { CriteriosBusca, DadosNovos, ResultadoProcessador } from './ProcessadorConsultas';
 
 dayjs.locale('pt-br');
@@ -431,7 +446,8 @@ export class ExecutorAcoes {
     });
 
     const disponiveis: any[] = [];
-    LISTA_LABORATORIOS.forEach(labObj => {
+    const labsAtivos = await obterLabsAtivos();
+    labsAtivos.forEach(labObj => {
       const labName = labObj.name;
       TODOS_HORARIOS.forEach(slot => {
         if (!ocupacaoMap.has(`${labName.toLowerCase()}___${slot}`)) {
@@ -456,8 +472,9 @@ export class ExecutorAcoes {
     };
   }
 
-  analisarOciosidade(aulas: any[], criterios: CriteriosBusca): ResultadoExecucao {
-    const todosLabs = LISTA_LABORATORIOS.map(l => l.name);
+  async analisarOciosidade(aulas: any[], criterios: CriteriosBusca): Promise<ResultadoExecucao> {
+    const labsAtivos = await obterLabsAtivos();
+    const todosLabs = labsAtivos.map(l => l.name);
     const usados = new Set(aulas.map(a => a.laboratorioSelecionado));
     const vazios = todosLabs.filter(l => !usados.has(l));
     return {
@@ -572,8 +589,9 @@ export class ExecutorAcoes {
       return match || h;
     });
 
+    const labsAtivos = await obterLabsAtivos();
     labs = labs.map(l => {
-      const match = LISTA_LABORATORIOS.find(
+      const match = labsAtivos.find(
         labOficial =>
           labOficial.name.toLowerCase().includes(l.toLowerCase()) ||
           labOficial.tipo.toLowerCase().includes(l.toLowerCase())

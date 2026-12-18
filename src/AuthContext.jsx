@@ -24,14 +24,8 @@ export function AuthProvider({ children }) {
           const profile = await userService.upsertUser(session.user);
           setUserProfile(profile);
         } else {
-          // Verificar fallback de sessão salva localmente
-          const localSession = localStorage.getItem('cronolab_user_session');
-          if (localSession) {
-            const parsed = JSON.parse(localSession);
-            setCurrentUser(parsed);
-            const profile = await userService.getUserProfile(parsed.email);
-            setUserProfile(profile || parsed);
-          }
+          setCurrentUser(null);
+          setUserProfile(null);
         }
       } catch (err) {
         console.error('Erro ao inicializar sessão de auth:', err);
@@ -49,11 +43,8 @@ export function AuthProvider({ children }) {
         const profile = await userService.upsertUser(session.user);
         setUserProfile(profile);
       } else {
-        const localSession = localStorage.getItem('cronolab_user_session');
-        if (!localSession) {
-          setCurrentUser(null);
-          setUserProfile(null);
-        }
+        setCurrentUser(null);
+        setUserProfile(null);
       }
       setLoading(false);
     });
@@ -63,19 +54,14 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  const loginWithSupabase = async (email, name, role = 'coordenador') => {
-    const profile = await userService.getUserProfile(email);
-    const userObj = profile || {
-      uid: `usr_${Date.now()}`,
-      email,
-      name: name || email.split('@')[0],
-      role,
-      status: 'aprovado',
-      approval_pending: false
-    };
-    localStorage.setItem('cronolab_user_session', JSON.stringify(userObj));
-    setCurrentUser(userObj);
-    setUserProfile(userObj);
+  const loginWithSupabase = async (email, password) => {
+    const authData = await userService.loginWithPassword(email, password);
+    if (authData?.user) {
+      setCurrentUser(authData.user);
+      const profile = await userService.upsertUser(authData.user);
+      setUserProfile(profile);
+    }
+    return authData;
   };
 
   const logout = async () => {

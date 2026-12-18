@@ -16,6 +16,9 @@ import { aulaService } from './services/aulaService';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
 import { LISTA_LABORATORIOS, TIPOS_LABORATORIO } from './constants/laboratorios';
+import { useLaboratorios } from './hooks/useLaboratorios';
+import { useOcupacao } from './hooks/useOcupacao';
+import { useProfessores } from './hooks/useProfessores';
 import { LISTA_CURSOS as LISTA_CURSOS_CONSTANTS } from './constants/cursos';
 import PropTypes from 'prop-types';
 import DialogConfirmacao from './components/DialogConfirmacao';
@@ -60,6 +63,8 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
         // Campos exclusivos de revisão
         tipoRevisao: 'revisao_conteudo',
         professorRevisao: '',
+        professorId: null,
+        professorNome: '',
     });
     const [errors, setErrors] = useState({});
     const [loadingSubmit, setLoadingSubmit] = useState(false);
@@ -70,6 +75,23 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
     const [openDuplicateDialog, setOpenDuplicateDialog] = useState(false);
     const [conflitos, setConflitos] = useState([]);
     const [copiedTecnicos, setCopiedTecnicos] = useState(null);
+    const { ativos: labsAtivos, tipos: tiposLab } = useLaboratorios();
+    const { ativos: professoresAtivos, sugerirProfessor, refetch: refetchProfessores } = useProfessores(Boolean(userInfo));
+    const primeiroSlot = formData.horarioSlotString?.[0];
+    const [ocupInicioISO, ocupFimISO] = React.useMemo(() => {
+        if (!formData.dataInicio || !dayjs(formData.dataInicio).isValid() || !primeiroSlot) return [null, null];
+        const [iniStr, fimStr] = String(primeiroSlot).split('-');
+        if (!iniStr || !fimStr) return [null, null];
+        const [hIni, mIni] = iniStr.split(':').map(Number);
+        const [hFim, mFim] = fimStr.split(':').map(Number);
+        const base = dayjs(formData.dataInicio);
+        return [
+            base.hour(hIni).minute(mIni).second(0).millisecond(0).toISOString(),
+            base.hour(hFim).minute(mFim).second(0).millisecond(0).toISOString(),
+        ];
+    }, [formData.dataInicio, primeiroSlot]);
+    const { ocupacaoPorLab } = useOcupacao(ocupInicioISO, ocupFimISO, isEditMode ? aulaId : null);
+
     const isCoordenador = userInfo?.role === 'coordenador';
     const [openConfirmModal, setOpenConfirmModal] = useState(false);
     const [aulasParaConfirmar, setAulasParaConfirmar] = useState([]);
@@ -520,6 +542,8 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                             dynamicLabs: [{ tipo: labObj ? labObj.tipo : '', laboratorios: [labNome] }],
                             tipoRevisao: data.tipo_revisao || data.tipoRevisao || 'revisao_conteudo',
                             professorRevisao: data.professor_revisao || data.professorRevisao || '',
+                            professorId: data.professor_id || null,
+                            professorNome: data.professor_nome || '',
                         });
                     }
                 } catch (error) {
@@ -630,7 +654,8 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                             dataFim: dataHoraFim,
                             horarioSlotString: slot,
                             professorUid: userInfo?.uid || currentUser?.uid || userInfo?.email || currentUser?.email,
-                            professorNome: userInfo?.name || currentUser?.displayName || currentUser?.email || 'Técnico',
+                            professorId: formData.professorId || null,
+                            professorNome: formData.professorNome || null,
                             propostoPorUid: userInfo?.uid || currentUser?.uid || userInfo?.email || currentUser?.email,
                             propostoPorNome: userInfo?.name || currentUser?.displayName || currentUser?.email || 'Técnico',
                             status: (userInfo?.role === 'coordenador') ? 'aprovada' : 'pendente',
@@ -727,6 +752,8 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                     tipo_revisao_label: finalTipoAtividade === 'revisao' ? aula.tipoRevisaoLabel : null,
                     liga: aula.liga || null,
                     observacoes: aula.observacoes || null,
+                    professor_id: aula.professorId || null,
+                    professor_nome: aula.professorNome || null,
                     updated_at: new Date().toISOString()
                 };
                 const { error } = await supabase.from('aulas').update(finalData).eq('id', aulaId);
@@ -781,6 +808,8 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                         tipo_revisao_label: finalTipoAtividade === 'revisao' ? aula.tipoRevisaoLabel : null,
                         liga: aula.liga || null,
                         observacoes: aula.observacoes || null,
+                        professor_id: aula.professorId || null,
+                        professor_nome: aula.professorNome || null,
                     };
                     let { data: novaAula, error } = await supabase.from('aulas').insert([finalData]).select().single();
                     if (error) {
@@ -1146,6 +1175,58 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                 <TextField fullWidth label="Observações" name="observacoes" value={formData.observacoes} onChange={handleChange} multiline rows={3} />
 
                                 {/* Campos extras — só aparecem quando for revisão */}
+                                <Autocomplete
+                                    freeSolo
+                                    options={professoresAtivos}
+                                    getOptionLabel={(option) => (typeof option === 'string' ? option : option?.nome || '')}
+                                    value={
+                                        professoresAtivos.find((p) => p.id === formData.professorId) ||
+                                        formData.professorNome ||
+                                        null
+                                    }
+                                    onChange={async (_, newValue) => {
+                                        if (!newValue) {
+                                            setFormData((p) => ({ ...p, professorId: null, professorNome: '' }));
+                                            return;
+                                        }
+                                        if (typeof newValue === 'string') {
+                                            const nomeTrim = newValue.trim();
+                                            if (!nomeTrim) return;
+                                            try {
+                                                if (isCoordenador) {
+                                                    const { data, error } = await supabase.rpc('criar_professor', { p_nome: nomeTrim });
+                                                    if (!error && data) {
+                                                        await refetchProfessores();
+                                                        setFormData((p) => ({ ...p, professorId: data.id, professorNome: data.nome }));
+                                                        return;
+                                                    }
+                                                } else {
+                                                    const sugerido = await sugerirProfessor(nomeTrim);
+                                                    setFormData((p) => ({ ...p, professorId: sugerido?.id || null, professorNome: nomeTrim }));
+                                                    setSnackbarMessage(`Professor "${nomeTrim}" sugerido para aprovação da coordenação.`);
+                                                    setSnackbarSeverity('info');
+                                                    setOpenSnackbar(true);
+                                                    return;
+                                                }
+                                            } catch (err) {
+                                                console.warn('Fallback nome professor:', err);
+                                            }
+                                            setFormData((p) => ({ ...p, professorId: null, professorNome: nomeTrim }));
+                                        } else {
+                                            setFormData((p) => ({ ...p, professorId: newValue.id, professorNome: newValue.nome }));
+                                        }
+                                    }}
+                                    renderInput={(params) => (
+                                        <TextField
+                                            {...params}
+                                            label="Professor responsável (opcional)"
+                                            placeholder={isCoordenador ? 'Selecione ou digite para cadastrar' : 'Selecione ou digite para sugerir'}
+                                            size="small"
+                                            sx={{ mt: 2 }}
+                                        />
+                                    )}
+                                />
+
                                 <Collapse in={tipoEntrada === 'revisao'}>
                                     <Box
                                         sx={{
@@ -1368,7 +1449,7 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                             <FormControl fullWidth size="small" sx={{ minWidth: 120 }}>
                                                 <InputLabel shrink notched>Tipo *</InputLabel>
                                                 <Select value={formData.dynamicLabs[0]?.tipo || ''} onChange={(e) => handleLabTipoChange(0, e.target.value)} input={<OutlinedInput notched label="Tipo *" />}>
-                                                    {TIPOS_LABORATORIO.map(t => <MenuItem key={t.id} value={t.id}>{t.name}</MenuItem>)}
+                                                    {tiposLab.map(t => <MenuItem key={t.id} value={t.id}>{t.name}</MenuItem>)}
                                                 </Select>
                                             </FormControl>
                                         </Grid>
@@ -1376,9 +1457,25 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                             <FormControl fullWidth size="small" sx={{ minWidth: 160 }}>
                                                 <InputLabel shrink notched>Laboratório *</InputLabel>
                                                 <Select value={formData.dynamicLabs[0]?.laboratorios[0] || ''} onChange={(e) => handleLabSelectionChange(0, [e.target.value])} input={<OutlinedInput notched label="Laboratório *" />}>
-                                                    {LISTA_LABORATORIOS.filter(l => l.tipo === formData.dynamicLabs[0]?.tipo).map(l => (
-                                                        <MenuItem key={l.id} value={l.name}>{l.name}</MenuItem>
-                                                    ))}
+                                                    {labsAtivos.filter(l => l.tipo === formData.dynamicLabs[0]?.tipo).map(l => {
+                                                        const itensOcup = ocupacaoPorLab.get(l.name.trim().toLowerCase()) || [];
+                                                        const bloqueante = itensOcup.find(i => i.bloqueia);
+                                                        return (
+                                                            <MenuItem key={l.id} value={l.name} disabled={Boolean(bloqueante)}>
+                                                                <Box display="flex" justifyContent="space-between" alignItems="center" width="100%" gap={1}>
+                                                                    <Box>
+                                                                        <Typography variant="body2">{l.name}</Typography>
+                                                                        {bloqueante && (
+                                                                            <Typography variant="caption" color="error.main" display="block">
+                                                                                {bloqueante.titulo}{bloqueante.professor_nome ? ` · ${bloqueante.professor_nome}` : ''}
+                                                                            </Typography>
+                                                                        )}
+                                                                    </Box>
+                                                                    {bloqueante && <Chip label="Ocupado" color="error" size="small" variant="outlined" />}
+                                                                </Box>
+                                                            </MenuItem>
+                                                        );
+                                                    })}
                                                 </Select>
                                             </FormControl>
                                         </Grid>
@@ -1390,7 +1487,7 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                                 <FormControl fullWidth size="small" disabled={!secaoDataCompleta} sx={{ minWidth: 120 }}>
                                                     <InputLabel shrink notched>Tipo *</InputLabel>
                                                     <Select value={labSelection.tipo} onChange={(e) => handleLabTipoChange(index, e.target.value)} input={<OutlinedInput notched label="Tipo *" />}>
-                                                        {TIPOS_LABORATORIO.map(t => <MenuItem key={t.id} value={t.id}>{t.name}</MenuItem>)}
+                                                        {tiposLab.map(t => <MenuItem key={t.id} value={t.id}>{t.name}</MenuItem>)}
                                                     </Select>
                                                 </FormControl>
                                             </Grid>
@@ -1408,20 +1505,39 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                                             </Box>
                                                         )}
                                                     >
-                                                        {LISTA_LABORATORIOS.filter(l => l.tipo === labSelection.tipo).map(l => {
+                                                        {labsAtivos.filter(l => l.tipo === labSelection.tipo).map(l => {
                                                             const st = statusLab(l.id);
-                                                            const isBlocked = st === 'ocupado';
-                                                            const chipInfo = {
-                                                                livre:     { label: 'Livre',    color: 'success' },
-                                                                parcial:   { label: 'Parcial',  color: 'warning' },
-                                                                ocupado:   { label: 'Ocupado',  color: 'error'   },
-                                                                indefinido:{ label: '—',        color: 'default'  },
-                                                            }[st];
+                                                            const itensOcup = ocupacaoPorLab.get(l.name.trim().toLowerCase()) || [];
+                                                            const bloqueante = itensOcup.find(i => i.bloqueia);
+                                                            const pendente = itensOcup.find(i => i.origem === 'aula_pendente');
+                                                            const isBlocked = st === 'ocupado' || Boolean(bloqueante);
+                                                            const chipInfo = isBlocked
+                                                                ? { label: 'Ocupado', color: 'error' }
+                                                                : pendente
+                                                                    ? { label: 'Pendente', color: 'warning' }
+                                                                    : {
+                                                                        livre: { label: 'Livre', color: 'success' },
+                                                                        parcial: { label: 'Parcial', color: 'warning' },
+                                                                        ocupado: { label: 'Ocupado', color: 'error' },
+                                                                        indefinido: { label: '—', color: 'default' },
+                                                                    }[st];
+                                                            const detalheMotivo = bloqueante
+                                                                ? `${bloqueante.titulo}${bloqueante.professor_nome ? ` · ${bloqueante.professor_nome}` : ''}`
+                                                                : pendente
+                                                                    ? `Proposta pendente: ${pendente.titulo}`
+                                                                    : null;
                                                             return (
                                                                 <MenuItem key={l.id} value={l.name} disabled={isBlocked}>
                                                                     <Box display="flex" justifyContent="space-between" alignItems="center" width="100%" gap={1}>
-                                                                        <Typography variant="body2" color={isBlocked ? 'text.disabled' : 'text.primary'}>{l.name}</Typography>
-                                                                        <Chip label={chipInfo.label} color={chipInfo.color} size="small" variant={st === 'livre' ? 'filled' : 'outlined'} sx={{ fontSize: '0.65rem', minWidth: 62 }} />
+                                                                        <Box sx={{ minWidth: 0 }}>
+                                                                            <Typography variant="body2" color={isBlocked ? 'text.disabled' : 'text.primary'}>{l.name}</Typography>
+                                                                            {detalheMotivo && (
+                                                                                <Typography variant="caption" color={isBlocked ? 'error.main' : 'warning.main'} noWrap display="block">
+                                                                                    {detalheMotivo}
+                                                                                </Typography>
+                                                                            )}
+                                                                        </Box>
+                                                                        <Chip label={chipInfo.label} color={chipInfo.color} size="small" variant={!isBlocked && st === 'livre' ? 'filled' : 'outlined'} sx={{ fontSize: '0.65rem', minWidth: 62 }} />
                                                                     </Box>
                                                                 </MenuItem>
                                                             );

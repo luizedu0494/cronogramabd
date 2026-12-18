@@ -56,11 +56,16 @@ serve(async (req: Request) => {
 
     const uid = notificacao.destinatario_uid;
 
-    // Buscar tokens do usuário em paralelo (Web VAPID e Mobile Expo)
-    const [{ data: webSubs }, { data: mobileTokens }] = await Promise.all([
+    // Buscar tokens e preferências do usuário em paralelo (Web VAPID, Mobile Expo, Telegram)
+    const [{ data: webSubs }, { data: mobileTokens }, { data: userRow }, { data: prefRow }] = await Promise.all([
       supabase.from('push_subscriptions').select('endpoint, p256dh, auth').eq('user_uid', uid).eq('ativo', true),
       supabase.from('push_tokens_mobile').select('expo_token').eq('user_uid', uid).eq('ativo', true),
+      supabase.from('users').select('telegram_chat_id').eq('uid', uid).maybeSingle(),
+      supabase.from('preferencias_notificacao').select('receber_push, receber_telegram').eq('user_uid', uid).maybeSingle(),
     ]);
+
+    const podePush = prefRow?.receber_push ?? true;
+    const podeTelegram = prefRow?.receber_telegram ?? true;
 
     const pushData = {
       tipo: notificacao.tipo,
@@ -82,7 +87,7 @@ serve(async (req: Request) => {
     const vapidPublicKey = Deno.env.get('VAPID_PUBLIC_KEY');
     const vapidPrivateKey = Deno.env.get('VAPID_PRIVATE_KEY');
 
-    if (vapidSubject && vapidPublicKey && vapidPrivateKey && webSubs && webSubs.length > 0) {
+    if (podePush && vapidSubject && vapidPublicKey && vapidPrivateKey && webSubs && webSubs.length > 0) {
       webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
       for (const sub of webSubs) {
         envios.push(
@@ -95,7 +100,7 @@ serve(async (req: Request) => {
     }
 
     // 2. Mobile Expo Push (iOS / Android)
-    if (mobileTokens && mobileTokens.length > 0) {
+    if (podePush && mobileTokens && mobileTokens.length > 0) {
       const messages = mobileTokens.map((t: { expo_token: string }) => ({
         to: t.expo_token,
         title: notificacao.titulo,
@@ -115,6 +120,25 @@ serve(async (req: Request) => {
           },
           body: JSON.stringify(messages),
         }).then(res => res.json()).catch((err: any) => console.error('Erro Expo Push:', err))
+      );
+    }
+
+    // 3. Telegram (se usuário vinculou chat_id e preferências permitem)
+    const telegramBotToken = Deno.env.get('TELEGRAM_BOT_TOKEN');
+    if (podeTelegram && telegramBotToken && userRow?.telegram_chat_id) {
+      const escapeHtml = (t: string) =>
+        String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const tgText = `<b>${escapeHtml(notificacao.titulo)}</b>\n${escapeHtml(notificacao.corpo)}`;
+      envios.push(
+        fetch(`https://api.telegram.org/bot${telegramBotToken}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: userRow.telegram_chat_id,
+            text: tgText,
+            parse_mode: 'HTML',
+          }),
+        }).catch((err: any) => console.error('Erro Telegram Push:', err))
       );
     }
 

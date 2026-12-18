@@ -324,3 +324,12 @@ Para dúvidas ou problemas:
 **Versão**: 1.0.0  
 **Data**: Novembro 2025  
 **Autor**: Sistema CronoLab
+
+
+---
+
+## Regras de Governança e Segurança (R1–R12)
+
+- **R1 / R4 (Fonte da Verdade):** O Assistente IA lê exclusivamente laboratórios ativos (`public.laboratorios` com `ativo = true`) e professores ativos (`public.professores` com `ativo = true`) do Supabase.
+- **R5 / R10 (Limite de Segurança):** O Assistente IA pode realizar consultas de disponibilidade e análise de impacto somente leitura, mas **nunca** executa desativação, exclusão ou mesclagem de laboratórios ou professores (ações restritas à interface do coordenador com validação via RPC).
+- **R6 / R11 (Conflitos):** Toda proposta gerada pela IA passa pela validação real de conflitos no banco antes de ser confirmada.

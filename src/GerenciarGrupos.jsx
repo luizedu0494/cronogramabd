@@ -114,9 +114,11 @@ function GerenciarGrupos() {
                     membros_uids: selectedTecnicos,
                 });
             } else {
-                const userSessionStr = localStorage.getItem('cronolab_user_session');
-                const currentUser = userSessionStr ? JSON.parse(userSessionStr) : null;
-                const criadoPorUid = currentUser?.uid || 'usr_coordenador';
+                const { data: { session } } = await supabase.auth.getSession();
+                const criadoPorUid = session?.user?.id;
+                if (!criadoPorUid) {
+                    throw new Error("Sessão autenticada não encontrada.");
+                }
 
                 await grupoService.criarGrupo({
                     nome: nomeGrupo.trim(),

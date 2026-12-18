@@ -25,19 +25,16 @@ const MinhasPropostas = ({ userInfo }) => {
             try {
                 const { data: authData } = await supabase.auth.getUser();
                 const user = authData?.user;
-                
-                const localSessionStr = localStorage.getItem('cronolab_user_session');
-                const localSession = localSessionStr ? JSON.parse(localSessionStr) : null;
 
-                const uid = user?.id || userInfo?.uid || userInfo?.id || localSession?.uid;
-                const email = user?.email || userInfo?.email || localSession?.email;
+                const uid = user?.id || userInfo?.uid || userInfo?.id;
+                const email = user?.email || userInfo?.email;
 
                 if (!uid && !email) {
                     setLoading(false);
                     return;
                 }
 
-                const nome = userInfo?.name || localSession?.name;
+                const nome = userInfo?.name;
 
                 // Busca propostas filtrando por UID, E-mail ou Nome do proponente
                 let query = supabase.from('aulas').select('*');
