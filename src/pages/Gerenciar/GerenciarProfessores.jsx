@@ -50,9 +50,11 @@ export default function GerenciarProfessores() {
   const [telefone, setTelefone] = useState('');
   const [observacao, setObservacao] = useState('');
   const [saving, setSaving] = useState(false);
+  const [dialogError, setDialogError] = useState('');
 
   const [mergeSource, setMergeSource] = useState(null);
   const [mergeTargetId, setMergeTargetId] = useState('');
+  const [mergeError, setMergeError] = useState('');
 
   const parecidos = useMemo(() => {
     const q = normalizar(nome);
@@ -79,6 +81,7 @@ export default function GerenciarProfessores() {
     setEmail('');
     setTelefone('');
     setObservacao('');
+    setDialogError('');
     setDialogOpen(true);
   };
 
@@ -88,14 +91,16 @@ export default function GerenciarProfessores() {
     setEmail(p.email || '');
     setTelefone(p.telefone || '');
     setObservacao(p.observacao || '');
+    setDialogError('');
     setDialogOpen(true);
   };
 
   const handleSave = async () => {
     if (!nome.trim()) {
-      setFeedback({ severity: 'warning', message: 'Informe o nome do professor.' });
+      setDialogError('Informe o nome do professor.');
       return;
     }
+    setDialogError('');
     setSaving(true);
     try {
       if (editing) {
@@ -121,7 +126,7 @@ export default function GerenciarProfessores() {
       setDialogOpen(false);
       await refetch();
     } catch (err) {
-      setFeedback({ severity: 'error', message: err.message });
+      setDialogError(err.message);
     } finally {
       setSaving(false);
     }
@@ -160,9 +165,10 @@ export default function GerenciarProfessores() {
       setFeedback({ severity: 'success', message: `Aulas de "${mergeSource.nome}" unificadas com sucesso.` });
       setMergeSource(null);
       setMergeTargetId('');
+      setMergeError('');
       await refetch();
     } catch (err) {
-      setFeedback({ severity: 'error', message: err.message });
+      setMergeError(err.message);
     }
   };
 
@@ -289,6 +295,7 @@ export default function GerenciarProfessores() {
             <TextField label="E-mail (opcional)" value={email} onChange={(e) => setEmail(e.target.value)} fullWidth />
             <TextField label="Telefone (opcional)" value={telefone} onChange={(e) => setTelefone(e.target.value)} fullWidth />
             <TextField label="Observação (opcional)" value={observacao} onChange={(e) => setObservacao(e.target.value)} fullWidth multiline rows={2} />
+            {dialogError && <Alert severity="error" onClose={() => setDialogError('')}>{dialogError}</Alert>}
           </Stack>
         </DialogContent>
         <DialogActions>
@@ -315,6 +322,7 @@ export default function GerenciarProfessores() {
                 <MenuItem key={p.id} value={p.id}>{p.nome}</MenuItem>
               ))}
             </Select>
+            {mergeError && <Alert severity="error" onClose={() => setMergeError('')}>{mergeError}</Alert>}
           </Stack>
         </DialogContent>
         <DialogActions>

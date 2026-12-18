@@ -46,12 +46,14 @@ export default function GerenciarLaboratorios() {
   const [formSigla, setFormSigla] = useState('');
   const [formOrdem, setFormOrdem] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [dialogError, setDialogError] = useState('');
 
   // Estado do modal de desativação com análise de impacto (Fase 4)
   const [deactLab, setDeactLab] = useState(null);
   const [deactMotivo, setDeactMotivo] = useState('');
   const [deactLoading, setDeactLoading] = useState(false);
   const [deactConfirming, setDeactConfirming] = useState(false);
+  const [deactError, setDeactError] = useState('');
   const [impactItems, setImpactItems] = useState([]);
   const [impactAcoes, setImpactAcoes] = useState({});
 
@@ -82,6 +84,7 @@ export default function GerenciarLaboratorios() {
     setFormNovoTipo('');
     setFormSigla('');
     setFormOrdem(todos.length + 1);
+    setDialogError('');
     setDialogOpen(true);
   };
 
@@ -92,15 +95,17 @@ export default function GerenciarLaboratorios() {
     setFormNovoTipo('');
     setFormSigla(lab.sigla || '');
     setFormOrdem(lab.ordem || 0);
+    setDialogError('');
     setDialogOpen(true);
   };
 
   const handleSave = async () => {
     if (!formName.trim()) {
-      setFeedback({ severity: 'warning', message: 'Informe o nome do laboratório.' });
+      setDialogError('Informe o nome do laboratório.');
       return;
     }
 
+    setDialogError('');
     setSaving(true);
     try {
       if (editingLab) {
@@ -130,7 +135,7 @@ export default function GerenciarLaboratorios() {
       setDialogOpen(false);
       await refetch();
     } catch (err) {
-      setFeedback({ severity: 'error', message: err.message || 'Erro ao salvar laboratório.' });
+      setDialogError(err.message || 'Erro ao salvar laboratório.');
     } finally {
       setSaving(false);
     }
@@ -164,6 +169,7 @@ export default function GerenciarLaboratorios() {
     if (typeof lab.dbId !== 'number') return;
     setDeactLab(lab);
     setDeactMotivo('');
+    setDeactError('');
     setImpactItems([]);
     setImpactAcoes({});
     setDeactLoading(true);
@@ -196,14 +202,12 @@ export default function GerenciarLaboratorios() {
     for (const aula of aulasImpactadas) {
       const dec = impactAcoes[aula.id];
       if (!dec || (dec.acao === 'remanejar' && !dec.destino_id)) {
-        setFeedback({
-          severity: 'warning',
-          message: `Escolha um laboratório de destino (ou "Cancelar") para a aula "${aula.titulo}".`,
-        });
+        setDeactError(`Escolha um laboratório de destino (ou "Cancelar") para a aula "${aula.titulo}".`);
         return;
       }
     }
 
+    setDeactError('');
     setDeactConfirming(true);
     try {
       const acoesPayload = aulasImpactadas.map((a) => ({
@@ -225,7 +229,7 @@ export default function GerenciarLaboratorios() {
       setDeactLab(null);
       await refetch();
     } catch (err) {
-      setFeedback({ severity: 'error', message: err.message || 'Erro ao desativar laboratório.' });
+      setDeactError(err.message || 'Erro ao desativar laboratório.');
     } finally {
       setDeactConfirming(false);
     }
@@ -394,6 +398,11 @@ export default function GerenciarLaboratorios() {
                 Se alterar o nome, todas as aulas e eventos históricos desse laboratório serão atualizados automaticamente na mesma transação.
               </Alert>
             )}
+            {dialogError && (
+              <Alert severity="error" onClose={() => setDialogError('')}>
+                {dialogError}
+              </Alert>
+            )}
           </Stack>
         </DialogContent>
         <DialogActions>
@@ -501,6 +510,11 @@ export default function GerenciarLaboratorios() {
                   </Table>
                 </TableContainer>
               </>
+            )}
+            {deactError && (
+              <Alert severity="error" onClose={() => setDeactError('')}>
+                {deactError}
+              </Alert>
             )}
           </Stack>
         </DialogContent>

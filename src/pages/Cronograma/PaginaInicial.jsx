@@ -587,7 +587,9 @@ const PaginaInicial = ({ userInfo }) => {
 
             {/* 1. TOPO */}
             <Box display="flex" justifyContent="space-between" alignItems="center" mb={2} flexWrap="wrap" gap={1}>
-                <Typography variant="h6" fontWeight="bold">Olá, {userInfo?.name?.split(' ')[0]} 👋</Typography>
+                <Typography variant="h5" fontWeight={700} sx={{ fontSize: { xs: '1.35rem', sm: '1.65rem' } }}>
+                    Olá, {userInfo?.name?.split(' ')[0]} 👋
+                </Typography>
                 {!userInfo?.approvalPending && avisosNaoLidos > 0 && (
                     <Chip icon={<Bell size={16} />} label={`${avisosNaoLidos} avisos novos`} color="error" size="small"
                         onClick={() => navigate('/avisos')} sx={{ cursor: 'pointer', fontWeight: 'bold' }} />
@@ -1106,18 +1108,32 @@ const PaginaInicial = ({ userInfo }) => {
                 </Tabs>
                 <Box role="tabpanel" hidden={tabValue !== 0} sx={{ p: 2 }}>
                     {tabValue === 0 && (
-                        <Grid container spacing={2}>
-                            <Grid item xs={12} md={4}><UltimasAulasCard /></Grid>
-                            <Grid item xs={12} md={4}><UltimasEdicoesCard /></Grid>
-                            <Grid item xs={12} md={4}><UltimasExclusoesCard /></Grid>
-                        </Grid>
+                        <Box
+                            sx={{
+                                display: 'grid',
+                                gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' },
+                                gap: 2,
+                                alignItems: 'stretch',
+                            }}
+                        >
+                            <UltimasAulasCard />
+                            <UltimasEdicoesCard />
+                            <UltimasExclusoesCard />
+                        </Box>
                     )}
                 </Box>
                 {userInfo?.role === 'coordenador' && (
                     <Box role="tabpanel" hidden={tabValue !== 1} sx={{ p: 2 }}>
                         {tabValue === 1 && (
-                            <Grid container spacing={2}>
-                                <Grid item xs={12} md={6}>
+                            <Box
+                                sx={{
+                                    display: 'grid',
+                                    gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' },
+                                    gap: 2,
+                                    alignItems: 'stretch',
+                                }}
+                            >
+                                <Box>
                                     <Paper variant="outlined" sx={{ p: 0 }}>
                                         <Box sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 1, bgcolor: theme.palette.action.hover }}>
                                             <PlusCircle size={20} color={theme.palette.secondary.main} />
@@ -1136,8 +1152,8 @@ const PaginaInicial = ({ userInfo }) => {
                                             )) : <Box p={2} textAlign="center"><Typography variant="caption">Nada recente.</Typography></Box>}
                                         </List>
                                     </Paper>
-                                </Grid>
-                                <Grid item xs={12} md={6}>
+                                </Box>
+                                <Box>
                                     <Paper variant="outlined" sx={{ p: 0 }}>
                                         <Box sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 1, bgcolor: theme.palette.action.hover }}>
                                             <Trash2 size={20} color={theme.palette.error.main} />
@@ -1156,8 +1172,8 @@ const PaginaInicial = ({ userInfo }) => {
                                             )) : <Box p={2} textAlign="center"><Typography variant="caption">Nenhuma exclusão.</Typography></Box>}
                                         </List>
                                     </Paper>
-                                </Grid>
-                            </Grid>
+                                </Box>
+                            </Box>
                         )}
                     </Box>
                 )}

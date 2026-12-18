@@ -179,7 +179,7 @@ BEGIN
   UPDATE public.laboratorios
   SET ativo = FALSE,
       desativado_em = NOW(),
-      desativado_por = auth.uid()::text,
+      desativado_por = public.current_user_uid(),
       motivo = NULLIF(trim(COALESCE(p_motivo, '')), ''),
       updated_at = NOW()
   WHERE id = p_lab_id;

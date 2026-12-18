@@ -95,65 +95,59 @@ const LoginScreen = ({ emailInput, setEmailInput, passwordInput, setPasswordInpu
                     boxShadow: '0 8px 32px rgba(0, 0, 0, 0.08)'
                 }}
             >
-                <img 
-                    src={cesmacLogo} 
-                    alt="Logo CESMAC Centro Universitário" 
-                    style={{ height: '56px', width: 'auto', objectFit: 'contain', marginBottom: '16px' }} 
-                />
-                <Typography variant="h5" fontWeight={700} color="text.primary" gutterBottom sx={{ letterSpacing: '-0.02em' }}>
-                    Cronograma Lab
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 3, fontWeight: 500 }}>
-                    Plataforma de Gestão de Laboratórios CESMAC
-                </Typography>
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mb: 2.5 }}>
+                    <img
+                        src={cesmacLogo}
+                        alt="Logo CESMAC Centro Universitário"
+                        style={{ height: '44px', width: 'auto', objectFit: 'contain' }}
+                    />
+                    <Typography variant="h6" fontWeight={700} color="text.primary" sx={{ mt: 0.75, letterSpacing: '-0.02em', lineHeight: 1.2 }}>
+                        Cronograma Lab
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ mt: 0.25 }}>
+                        Gestão de Laboratórios CESMAC
+                    </Typography>
+                </Box>
 
-                {/* BOTÃO DE ACESSO RÁPIDO PÚBLICO (ALUNOS E PROFESSORES) */}
-                <Paper 
-                    elevation={0} 
-                    sx={{ 
-                        p: 2.25, 
-                        mb: 3, 
-                        bgcolor: 'action.hover', 
-                        border: '1px solid',
-                        borderColor: 'primary.main',
-                        borderRadius: 3 
+                {/* Acesso público destacado e limpo */}
+                <Button
+                    variant="contained"
+                    fullWidth
+                    onClick={handlePublicGuestAccess}
+                    sx={{
+                        mb: 2.5,
+                        py: 1.2,
+                        px: 2,
+                        borderRadius: 3,
+                        textTransform: 'none',
+                        color: '#ffffff',
+                        background: 'linear-gradient(135deg, #1E7EC8 0%, #0284C7 100%)',
+                        boxShadow: '0 6px 18px rgba(30, 126, 200, 0.32)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        lineHeight: 1.25,
+                        '&:hover': {
+                            background: 'linear-gradient(135deg, #1969A8 0%, #0369A1 100%)',
+                            boxShadow: '0 8px 22px rgba(30, 126, 200, 0.42)',
+                            transform: 'translateY(-1px)',
+                        },
+                        transition: 'all 0.18s ease',
                     }}
                 >
-                    <Typography variant="subtitle2" fontWeight={700} color="primary.main" gutterBottom sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.75 }}>
-                        🎓 Alunos e Professores
+                    <Typography variant="body1" fontWeight={700} sx={{ color: '#ffffff' }}>
+                        Consultar Cronograma
                     </Typography>
-                    <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 2, lineHeight: 1.45, fontWeight: 500 }}>
-                        Consulte os horários dos laboratórios em tempo real sem precisar de aprovação de conta.
+                    <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.88)', fontWeight: 500 }}>
+                        Alunos e Professores · Acesso sem login
                     </Typography>
-                    <Button 
-                        variant="contained" 
-                        color="primary" 
-                        fullWidth 
-                        size="medium"
-                        onClick={handlePublicGuestAccess}
-                        sx={{ 
-                            fontWeight: 700, 
-                            textTransform: 'none', 
-                            py: 1.1,
-                            borderRadius: 2.5,
-                            boxShadow: '0 4px 12px rgba(30,126,200,0.25)',
-                            '&:hover': {
-                                boxShadow: '0 6px 16px rgba(30,126,200,0.35)'
-                            }
-                        }}
-                    >
-                        Visualizar Calendário (Acesso Público)
-                    </Button>
-                </Paper>
+                </Button>
 
-                <Divider sx={{ my: 2.5, fontSize: '0.82rem', color: 'text.secondary', fontWeight: 600 }}>
-                    ÁREA RESTRITA DA EQUIPE
+                <Divider sx={{ mb: 2.25, fontSize: '0.75rem', color: 'text.secondary', fontWeight: 600 }}>
+                    ACESSO DA EQUIPE
                 </Divider>
 
-                <Box component="form" onSubmit={handleDirectLogin} sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 2 }}>
-                    <Typography variant="subtitle2" align="left" fontWeight={700} color="text.primary">
-                        {isRegistering ? 'Solicitar Acesso à Equipe:' : 'Login de Técnico / Coordenação:'}
-                    </Typography>
+                <Box component="form" onSubmit={handleDirectLogin} sx={{ display: 'flex', flexDirection: 'column', gap: 1.75, mb: 2 }}>
 
                     {isRegistering && (
                         <TextField
@@ -251,25 +245,8 @@ const LoginScreen = ({ emailInput, setEmailInput, passwordInput, setPasswordInpu
                     </Button>
                 </Box>
 
-                <Box sx={{ mb: 2 }}>
-                    <Button 
-                        variant="text" 
-                        size="small" 
-                        onClick={() => setIsRegistering(!isRegistering)}
-                        sx={{ 
-                            fontSize: '0.85rem', 
-                            textTransform: 'none', 
-                            fontWeight: 600, 
-                            color: 'text.secondary',
-                            '&:hover': { color: 'primary.main' }
-                        }}
-                    >
-                        {isRegistering ? 'Já tem conta de equipe? Faça Login' : 'Novo Técnico/Coordenador? Cadastre-se'}
-                    </Button>
-                </Box>
-
-                <Divider sx={{ my: 2, fontSize: '0.8rem', color: 'text.secondary', fontWeight: 500 }}>
-                    ou acesse com o Google
+                <Divider sx={{ my: 2, fontSize: '0.78rem', color: 'text.secondary', fontWeight: 500 }}>
+                    ou
                 </Divider>
 
                 <Button 
@@ -304,6 +281,23 @@ const LoginScreen = ({ emailInput, setEmailInput, passwordInput, setPasswordInpu
                 >
                     Entrar com o Google
                 </Button>
+
+                <Box sx={{ mt: 2.25 }}>
+                    <Button
+                        variant="text"
+                        size="small"
+                        onClick={() => setIsRegistering(!isRegistering)}
+                        sx={{
+                            fontSize: '0.82rem',
+                            textTransform: 'none',
+                            fontWeight: 600,
+                            color: 'text.secondary',
+                            '&:hover': { color: 'primary.main' }
+                        }}
+                    >
+                        {isRegistering ? 'Já tem conta de equipe? Faça Login' : 'Novo na equipe? Solicitar cadastro'}
+                    </Button>
+                </Box>
             </Paper>
         </Container>
     );
@@ -358,6 +352,7 @@ function App() {
     const [mobileMoreAnchorEl, setMobileMoreAnchorEl] = useState(null);
     const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
     const [gerenciarExpandedMobile, setGerenciarExpandedMobile] = useState(false);
+    const [gerenciarSubGrupo, setGerenciarSubGrupo] = useState(null);
     const [coordenadorMenuAnchorEl, setCoordenadorMenuAnchorEl] = useState(null);
     const [darkMode, setDarkMode] = useState(() => localStorage.getItem('themeMode') === 'dark');
     const [drawerNotificacoesAberto, setDrawerNotificacoesAberto] = useState(false);
@@ -627,25 +622,27 @@ function App() {
                             }}
                         >
                             <Toolbar sx={{ justifyContent: { xs: 'space-between', sm: 'flex-start' } }}>
-                                <Box component={Link} to={role === 'visualizador' ? "/calendario" : "/"} sx={{ display: 'flex', alignItems: 'center', textDecoration: 'none', color: 'inherit', flexGrow: { xs: 0, sm: 1 }, gap: 1 }}>
-                                    <img src={cesmacLogo} alt="Logo CESMAC Centro Universitário" style={{ height: '36px', width: 'auto', objectFit: 'contain', marginRight: '4px' }} />
-                                    {!isMobile && (
-                                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                            <Typography variant="h6" fontWeight={700} noWrap>Cronograma Lab</Typography>
-                                            <Chip 
-                                                label={role === 'visualizador' ? "Modo Visitante" : "v2.0 • PostgreSQL"} 
-                                                size="small" 
-                                                sx={{ 
-                                                    height: 22, 
-                                                    fontSize: '0.68rem', 
-                                                    fontWeight: 700, 
-                                                    background: role === 'visualizador' ? 'linear-gradient(135deg, #0284C7 0%, #2563EB 100%)' : 'linear-gradient(135deg, #1E7EC8 0%, #00C853 100%)', 
-                                                    color: '#ffffff',
-                                                    borderRadius: '6px',
-                                                    boxShadow: '0 2px 6px rgba(0,0,0,0.15)'
-                                                }} 
-                                            />
-                                        </Box>
+                                <Box sx={{ display: 'flex', alignItems: 'center', flexGrow: { xs: 0, sm: 1 }, gap: 1.5 }}>
+                                    <Box component={Link} to={role === 'visualizador' ? "/calendario" : "/"} sx={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1, textDecoration: 'none', color: 'inherit' }}>
+                                        <img src={cesmacLogo} alt="Logo CESMAC Centro Universitário" style={{ height: '26px', width: 'auto', objectFit: 'contain' }} />
+                                        <Typography variant="caption" fontWeight={700} noWrap sx={{ fontSize: '0.74rem', letterSpacing: 0.3, mt: 0.2 }}>
+                                            Cronograma Lab
+                                        </Typography>
+                                    </Box>
+                                    {!isMobile && role === 'visualizador' && (
+                                        <Chip
+                                            label="Modo Visitante"
+                                            size="small"
+                                            sx={{
+                                                height: 22,
+                                                fontSize: '0.68rem',
+                                                fontWeight: 700,
+                                                background: 'linear-gradient(135deg, #0284C7 0%, #2563EB 100%)',
+                                                color: '#ffffff',
+                                                borderRadius: '6px',
+                                                boxShadow: '0 2px 6px rgba(0,0,0,0.15)'
+                                            }}
+                                        />
                                     )}
                                 </Box>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1.25, sm: 1.5 } }}>
@@ -818,52 +815,72 @@ function App() {
                                                             <ThumbsUp size={18} />
                                                         </Badge>
                                                     </ListItemIcon>
-                                                    <ListItemText primary="Aprovações" primaryTypographyProps={{ fontSize: '0.875rem' }} />
+                                                    <ListItemText primary="Aprovações" primaryTypographyProps={{ fontSize: '0.875rem', fontWeight: 600 }} />
                                                 </MenuItem>
-                                                <MenuItem component={Link} to="/analise-aulas" onClick={handleMenuClose} sx={{ minHeight: 42, borderRadius: 2, my: 0.2 }}>
-                                                    <ListItemIcon><BarChart size={18} /></ListItemIcon>
-                                                    <ListItemText primary="Análise de Aulas" primaryTypographyProps={{ fontSize: '0.875rem' }} />
+
+                                                <MenuItem onClick={(e) => { e.stopPropagation(); setGerenciarSubGrupo(g => g === 'cadastros' ? null : 'cadastros'); }} sx={{ minHeight: 40, borderRadius: 2, my: 0.2, justifyContent: 'space-between' }}>
+                                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                                                        <ListItemIcon><FlaskConical size={18} /></ListItemIcon>
+                                                        <ListItemText primary="Cadastros & Operação" primaryTypographyProps={{ fontSize: '0.875rem', fontWeight: 600 }} />
+                                                    </Box>
+                                                    {gerenciarSubGrupo === 'cadastros' ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                                                 </MenuItem>
-                                                <MenuItem component={Link} to="/analise-eventos" onClick={handleMenuClose} sx={{ minHeight: 42, borderRadius: 2, my: 0.2 }}>
-                                                    <ListItemIcon><BarChart size={18} /></ListItemIcon>
-                                                    <ListItemText primary="Análise de Eventos" primaryTypographyProps={{ fontSize: '0.875rem' }} />
+                                                <Collapse in={gerenciarSubGrupo === 'cadastros'} timeout="auto" unmountOnExit sx={{ pl: 2 }}>
+                                                    <MenuItem component={Link} to="/gerenciar-laboratorios" onClick={handleMenuClose} sx={{ minHeight: 38, borderRadius: 2 }}>
+                                                        <ListItemIcon><FlaskConical size={16} /></ListItemIcon>
+                                                        <ListItemText primary="Laboratórios" primaryTypographyProps={{ fontSize: '0.84rem' }} />
+                                                    </MenuItem>
+                                                    <MenuItem component={Link} to="/gerenciar-professores" onClick={handleMenuClose} sx={{ minHeight: 38, borderRadius: 2 }}>
+                                                        <ListItemIcon><UserCheck size={16} /></ListItemIcon>
+                                                        <ListItemText primary="Professores" primaryTypographyProps={{ fontSize: '0.84rem' }} />
+                                                    </MenuItem>
+                                                    <MenuItem component={Link} to="/gerenciar-usuarios" onClick={handleMenuClose} sx={{ minHeight: 38, borderRadius: 2 }}>
+                                                        <ListItemIcon><Users size={16} /></ListItemIcon>
+                                                        <ListItemText primary="Usuários" primaryTypographyProps={{ fontSize: '0.84rem' }} />
+                                                    </MenuItem>
+                                                    <MenuItem component={Link} to="/gerenciar-eventos-avancado" onClick={handleMenuClose} sx={{ minHeight: 38, borderRadius: 2 }}>
+                                                        <ListItemIcon><CalendarOff size={16} /></ListItemIcon>
+                                                        <ListItemText primary="Gerenciar Eventos" primaryTypographyProps={{ fontSize: '0.84rem' }} />
+                                                    </MenuItem>
+                                                    <MenuItem component={Link} to="/gerenciar-periodos" onClick={handleMenuClose} sx={{ minHeight: 38, borderRadius: 2 }}>
+                                                        <ListItemIcon><CalendarOff size={16} /></ListItemIcon>
+                                                        <ListItemText primary="Períodos de Eventos" primaryTypographyProps={{ fontSize: '0.84rem' }} />
+                                                    </MenuItem>
+                                                    <MenuItem component={Link} to="/gerenciar-avisos" onClick={handleMenuClose} sx={{ minHeight: 38, borderRadius: 2 }}>
+                                                        <ListItemIcon><Settings size={16} /></ListItemIcon>
+                                                        <ListItemText primary="Gerenciar Avisos" primaryTypographyProps={{ fontSize: '0.84rem' }} />
+                                                    </MenuItem>
+                                                </Collapse>
+
+                                                <MenuItem onClick={(e) => { e.stopPropagation(); setGerenciarSubGrupo(g => g === 'sistema' ? null : 'sistema'); }} sx={{ minHeight: 40, borderRadius: 2, my: 0.2, justifyContent: 'space-between' }}>
+                                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                                                        <ListItemIcon><BarChart size={18} /></ListItemIcon>
+                                                        <ListItemText primary="Análises & Sistema" primaryTypographyProps={{ fontSize: '0.875rem', fontWeight: 600 }} />
+                                                    </Box>
+                                                    {gerenciarSubGrupo === 'sistema' ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                                                 </MenuItem>
-                                                <MenuItem component={Link} to="/gerenciar-eventos-avancado" onClick={handleMenuClose} sx={{ minHeight: 42, borderRadius: 2, my: 0.2 }}>
-                                                    <ListItemIcon><CalendarOff size={18} /></ListItemIcon>
-                                                    <ListItemText primary="Gerenciar Eventos" primaryTypographyProps={{ fontSize: '0.875rem' }} />
-                                                </MenuItem>
-                                                <MenuItem component={Link} to="/gerenciar-avisos" onClick={handleMenuClose} sx={{ minHeight: 42, borderRadius: 2, my: 0.2 }}>
-                                                    <ListItemIcon><Settings size={18} /></ListItemIcon>
-                                                    <ListItemText primary="Gerenciar Avisos" primaryTypographyProps={{ fontSize: '0.875rem' }} />
-                                                </MenuItem>
-                                                <MenuItem component={Link} to="/verificar-integridade" onClick={handleMenuClose} sx={{ minHeight: 42, borderRadius: 2, my: 0.2 }}>
-                                                    <ListItemIcon><Bug size={18} /></ListItemIcon>
-                                                    <ListItemText primary="Integridade dos Dados" primaryTypographyProps={{ fontSize: '0.875rem' }} />
-                                                </MenuItem>
-                                                <MenuItem component={Link} to="/gerenciar-usuarios" onClick={handleMenuClose} sx={{ minHeight: 42, borderRadius: 2, my: 0.2 }}>
-                                                    <ListItemIcon><Users size={18} /></ListItemIcon>
-                                                    <ListItemText primary="Usuários" primaryTypographyProps={{ fontSize: '0.875rem' }} />
-                                                </MenuItem>
-                                                <MenuItem component={Link} to="/gerenciar-periodos" onClick={handleMenuClose} sx={{ minHeight: 42, borderRadius: 2, my: 0.2 }}>
-                                                    <ListItemIcon><CalendarOff size={18} /></ListItemIcon>
-                                                    <ListItemText primary="Períodos de Eventos" primaryTypographyProps={{ fontSize: '0.875rem' }} />
-                                                </MenuItem>
-                                                <MenuItem component={Link} to="/gerenciar-laboratorios" onClick={handleMenuClose} sx={{ minHeight: 42, borderRadius: 2, my: 0.2 }}>
-                                                    <ListItemIcon><FlaskConical size={18} /></ListItemIcon>
-                                                    <ListItemText primary="Laboratórios" primaryTypographyProps={{ fontSize: '0.875rem' }} />
-                                                </MenuItem>
-                                                <MenuItem component={Link} to="/gerenciar-professores" onClick={handleMenuClose} sx={{ minHeight: 42, borderRadius: 2, my: 0.2 }}>
-                                                    <ListItemIcon><UserCheck size={18} /></ListItemIcon>
-                                                    <ListItemText primary="Professores" primaryTypographyProps={{ fontSize: '0.875rem' }} />
-                                                </MenuItem>
-                                                <MenuItem component={Link} to="/importar-cronograma-externo" onClick={handleMenuClose} sx={{ minHeight: 42, borderRadius: 2, my: 0.2 }}>
-                                                    <ListItemIcon><Download size={18} /></ListItemIcon>
-                                                    <ListItemText primary="Importar Cronograma" primaryTypographyProps={{ fontSize: '0.875rem' }} />
-                                                </MenuItem>
-                                                <MenuItem component={Link} to="/backup-sistema" onClick={handleMenuClose} sx={{ minHeight: 42, borderRadius: 2, my: 0.2 }}>
-                                                    <ListItemIcon><Database size={18} /></ListItemIcon>
-                                                    <ListItemText primary="Backup do Sistema" primaryTypographyProps={{ fontSize: '0.875rem' }} />
-                                                </MenuItem>
+                                                <Collapse in={gerenciarSubGrupo === 'sistema'} timeout="auto" unmountOnExit sx={{ pl: 2 }}>
+                                                    <MenuItem component={Link} to="/analise-aulas" onClick={handleMenuClose} sx={{ minHeight: 38, borderRadius: 2 }}>
+                                                        <ListItemIcon><BarChart size={16} /></ListItemIcon>
+                                                        <ListItemText primary="Análise de Aulas" primaryTypographyProps={{ fontSize: '0.84rem' }} />
+                                                    </MenuItem>
+                                                    <MenuItem component={Link} to="/analise-eventos" onClick={handleMenuClose} sx={{ minHeight: 38, borderRadius: 2 }}>
+                                                        <ListItemIcon><BarChart size={16} /></ListItemIcon>
+                                                        <ListItemText primary="Análise de Eventos" primaryTypographyProps={{ fontSize: '0.84rem' }} />
+                                                    </MenuItem>
+                                                    <MenuItem component={Link} to="/importar-cronograma-externo" onClick={handleMenuClose} sx={{ minHeight: 38, borderRadius: 2 }}>
+                                                        <ListItemIcon><Download size={16} /></ListItemIcon>
+                                                        <ListItemText primary="Importar Cronograma" primaryTypographyProps={{ fontSize: '0.84rem' }} />
+                                                    </MenuItem>
+                                                    <MenuItem component={Link} to="/verificar-integridade" onClick={handleMenuClose} sx={{ minHeight: 38, borderRadius: 2 }}>
+                                                        <ListItemIcon><Bug size={16} /></ListItemIcon>
+                                                        <ListItemText primary="Integridade dos Dados" primaryTypographyProps={{ fontSize: '0.84rem' }} />
+                                                    </MenuItem>
+                                                    <MenuItem component={Link} to="/backup-sistema" onClick={handleMenuClose} sx={{ minHeight: 38, borderRadius: 2 }}>
+                                                        <ListItemIcon><Database size={16} /></ListItemIcon>
+                                                        <ListItemText primary="Backup do Sistema" primaryTypographyProps={{ fontSize: '0.84rem' }} />
+                                                    </MenuItem>
+                                                </Collapse>
                                             </Collapse>
                                         </React.Fragment>
                                     );
@@ -952,52 +969,72 @@ function App() {
                                                         <ThumbsUp size={16} />
                                                     </Badge>
                                                 </ListItemIcon>
-                                                <ListItemText primary="Aprovações" primaryTypographyProps={{ fontSize: '0.85rem' }} />
+                                                <ListItemText primary="Aprovações" primaryTypographyProps={{ fontSize: '0.85rem', fontWeight: 600 }} />
                                             </MenuItem>
-                                            <MenuItem component={Link} to="/analise-aulas" onClick={handleMenuClose}>
-                                                <ListItemIcon><BarChart size={16} /></ListItemIcon>
-                                                <ListItemText primary="Análise de Aulas" primaryTypographyProps={{ fontSize: '0.85rem' }} />
+
+                                            <MenuItem onClick={(e) => { e.stopPropagation(); setGerenciarSubGrupo(g => g === 'cadastros' ? null : 'cadastros'); }} sx={{ justifyContent: 'space-between' }}>
+                                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                                    <ListItemIcon><FlaskConical size={16} /></ListItemIcon>
+                                                    <ListItemText primary="Cadastros & Operação" primaryTypographyProps={{ fontSize: '0.85rem', fontWeight: 600 }} />
+                                                </Box>
+                                                {gerenciarSubGrupo === 'cadastros' ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                                             </MenuItem>
-                                            <MenuItem component={Link} to="/analise-eventos" onClick={handleMenuClose}>
-                                                <ListItemIcon><BarChart size={16} /></ListItemIcon>
-                                                <ListItemText primary="Análise de Eventos" primaryTypographyProps={{ fontSize: '0.85rem' }} />
+                                            <Collapse in={gerenciarSubGrupo === 'cadastros'} timeout="auto" unmountOnExit sx={{ pl: 2 }}>
+                                                <MenuItem component={Link} to="/gerenciar-laboratorios" onClick={handleMenuClose}>
+                                                    <ListItemIcon><FlaskConical size={15} /></ListItemIcon>
+                                                    <ListItemText primary="Laboratórios" primaryTypographyProps={{ fontSize: '0.82rem' }} />
+                                                </MenuItem>
+                                                <MenuItem component={Link} to="/gerenciar-professores" onClick={handleMenuClose}>
+                                                    <ListItemIcon><UserCheck size={15} /></ListItemIcon>
+                                                    <ListItemText primary="Professores" primaryTypographyProps={{ fontSize: '0.82rem' }} />
+                                                </MenuItem>
+                                                <MenuItem component={Link} to="/gerenciar-usuarios" onClick={handleMenuClose}>
+                                                    <ListItemIcon><Users size={15} /></ListItemIcon>
+                                                    <ListItemText primary="Usuários" primaryTypographyProps={{ fontSize: '0.82rem' }} />
+                                                </MenuItem>
+                                                <MenuItem component={Link} to="/gerenciar-eventos-avancado" onClick={handleMenuClose}>
+                                                    <ListItemIcon><CalendarOff size={15} /></ListItemIcon>
+                                                    <ListItemText primary="Gerenciar Eventos" primaryTypographyProps={{ fontSize: '0.82rem' }} />
+                                                </MenuItem>
+                                                <MenuItem component={Link} to="/gerenciar-periodos" onClick={handleMenuClose}>
+                                                    <ListItemIcon><CalendarOff size={15} /></ListItemIcon>
+                                                    <ListItemText primary="Períodos de Eventos" primaryTypographyProps={{ fontSize: '0.82rem' }} />
+                                                </MenuItem>
+                                                <MenuItem component={Link} to="/gerenciar-avisos" onClick={handleMenuClose}>
+                                                    <ListItemIcon><Settings size={15} /></ListItemIcon>
+                                                    <ListItemText primary="Gerenciar Avisos" primaryTypographyProps={{ fontSize: '0.82rem' }} />
+                                                </MenuItem>
+                                            </Collapse>
+
+                                            <MenuItem onClick={(e) => { e.stopPropagation(); setGerenciarSubGrupo(g => g === 'sistema' ? null : 'sistema'); }} sx={{ justifyContent: 'space-between' }}>
+                                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                                    <ListItemIcon><BarChart size={16} /></ListItemIcon>
+                                                    <ListItemText primary="Análises & Sistema" primaryTypographyProps={{ fontSize: '0.85rem', fontWeight: 600 }} />
+                                                </Box>
+                                                {gerenciarSubGrupo === 'sistema' ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                                             </MenuItem>
-                                            <MenuItem component={Link} to="/gerenciar-eventos-avancado" onClick={handleMenuClose}>
-                                                <ListItemIcon><CalendarOff size={16} /></ListItemIcon>
-                                                <ListItemText primary="Gerenciar Eventos" primaryTypographyProps={{ fontSize: '0.85rem' }} />
-                                            </MenuItem>
-                                            <MenuItem component={Link} to="/gerenciar-avisos" onClick={handleMenuClose}>
-                                                <ListItemIcon><Settings size={16} /></ListItemIcon>
-                                                <ListItemText primary="Gerenciar Avisos" primaryTypographyProps={{ fontSize: '0.85rem' }} />
-                                            </MenuItem>
-                                            <MenuItem component={Link} to="/verificar-integridade" onClick={handleMenuClose}>
-                                                <ListItemIcon><Bug size={16} /></ListItemIcon>
-                                                <ListItemText primary="Integridade dos Dados" primaryTypographyProps={{ fontSize: '0.85rem' }} />
-                                            </MenuItem>
-                                            <MenuItem component={Link} to="/gerenciar-usuarios" onClick={handleMenuClose}>
-                                                <ListItemIcon><Users size={16} /></ListItemIcon>
-                                                <ListItemText primary="Usuários" primaryTypographyProps={{ fontSize: '0.85rem' }} />
-                                            </MenuItem>
-                                            <MenuItem component={Link} to="/gerenciar-periodos" onClick={handleMenuClose}>
-                                                <ListItemIcon><CalendarOff size={16} /></ListItemIcon>
-                                                <ListItemText primary="Períodos de Eventos" primaryTypographyProps={{ fontSize: '0.85rem' }} />
-                                            </MenuItem>
-                                            <MenuItem component={Link} to="/gerenciar-laboratorios" onClick={handleMenuClose}>
-                                                <ListItemIcon><FlaskConical size={16} /></ListItemIcon>
-                                                <ListItemText primary="Laboratórios" primaryTypographyProps={{ fontSize: '0.85rem' }} />
-                                            </MenuItem>
-                                            <MenuItem component={Link} to="/gerenciar-professores" onClick={handleMenuClose}>
-                                                <ListItemIcon><UserCheck size={16} /></ListItemIcon>
-                                                <ListItemText primary="Professores" primaryTypographyProps={{ fontSize: '0.85rem' }} />
-                                            </MenuItem>
-                                            <MenuItem component={Link} to="/importar-cronograma-externo" onClick={handleMenuClose}>
-                                                <ListItemIcon><Download size={16} /></ListItemIcon>
-                                                <ListItemText primary="Importar Cronograma" primaryTypographyProps={{ fontSize: '0.85rem' }} />
-                                            </MenuItem>
-                                            <MenuItem component={Link} to="/backup-sistema" onClick={handleMenuClose}>
-                                                <ListItemIcon><Database size={16} /></ListItemIcon>
-                                                <ListItemText primary="Backup do Sistema" primaryTypographyProps={{ fontSize: '0.85rem' }} />
-                                            </MenuItem>
+                                            <Collapse in={gerenciarSubGrupo === 'sistema'} timeout="auto" unmountOnExit sx={{ pl: 2 }}>
+                                                <MenuItem component={Link} to="/analise-aulas" onClick={handleMenuClose}>
+                                                    <ListItemIcon><BarChart size={15} /></ListItemIcon>
+                                                    <ListItemText primary="Análise de Aulas" primaryTypographyProps={{ fontSize: '0.82rem' }} />
+                                                </MenuItem>
+                                                <MenuItem component={Link} to="/analise-eventos" onClick={handleMenuClose}>
+                                                    <ListItemIcon><BarChart size={15} /></ListItemIcon>
+                                                    <ListItemText primary="Análise de Eventos" primaryTypographyProps={{ fontSize: '0.82rem' }} />
+                                                </MenuItem>
+                                                <MenuItem component={Link} to="/importar-cronograma-externo" onClick={handleMenuClose}>
+                                                    <ListItemIcon><Download size={15} /></ListItemIcon>
+                                                    <ListItemText primary="Importar Cronograma" primaryTypographyProps={{ fontSize: '0.82rem' }} />
+                                                </MenuItem>
+                                                <MenuItem component={Link} to="/verificar-integridade" onClick={handleMenuClose}>
+                                                    <ListItemIcon><Bug size={15} /></ListItemIcon>
+                                                    <ListItemText primary="Integridade dos Dados" primaryTypographyProps={{ fontSize: '0.82rem' }} />
+                                                </MenuItem>
+                                                <MenuItem component={Link} to="/backup-sistema" onClick={handleMenuClose}>
+                                                    <ListItemIcon><Database size={15} /></ListItemIcon>
+                                                    <ListItemText primary="Backup do Sistema" primaryTypographyProps={{ fontSize: '0.82rem' }} />
+                                                </MenuItem>
+                                            </Collapse>
                                         </Collapse>
                                     </React.Fragment>
                                 );

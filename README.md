@@ -5,10 +5,11 @@
 ![Banner CronoLab](./imgbanner.png)
 
 <p align="center">
-  <a href="#sobre-o-projeto-e-origem">Sobre & Origem</a> •
-  <a href="#fluxo-operacional-por-perfil">Fluxo Operacional</a> •
+  <a href="#sobre-o-projeto-e-origem">Sobre</a> •
+  <a href="#fluxo-operacional-por-perfil">Perfis</a> •
+  <a href="#mapa-do-site">Mapa do Site</a> •
   <a href="#demonstracao-visual-e-gifs">Demonstrações</a> •
-  <a href="#recursos-e-funcionalidades">Recursos</a> •
+  <a href="#recursos-e-evolucoes">Recursos</a> •
   <a href="#tecnologias-usadas">Tecnologias</a> •
   <a href="#seguranca-e-lgpd">Segurança & LGPD</a> •
   <a href="#executar-e-configurar-localmente">Executar Localmente</a>
@@ -29,132 +30,139 @@
 
 ---
 
-## <a id="sobre-o-projeto-e-origem"></a><img src="https://api.iconify.design/lucide:microscope.svg?color=%231E7EC8" width="24" height="24" style="vertical-align: sub;" /> Sobre o Projeto & Origem
+## <a id="sobre-o-projeto-e-origem"></a>🔬 Sobre o Projeto & Origem
 
 > [!NOTE]
 > **VIVÊNCIA PRÁTICA NO AMBIENTE ACADÊMICO**  
 > A ideia do **CronoLab** nasceu diretamente da rotina operacional. Atuando no dia a dia como **Auxiliar de Laboratório no Centro Universitário CESMAC e apoiando ativamente a coordenação**, vivenciei na prática os grandes desafios na gestão dos espaços físicos: trocas de mensagens dispersas, papéis perdidos e o retrabalho constante causado por choque de horários entre disciplinas.
 
-Percebendo essa necessidade real, desenvolvi e apliquei o **CronoLab** diretamente no ambiente de trabalho: um sistema inteligente, transparente e robusto feito sob medida para facilitar o dia a dia dos **meus colegas técnicos**, dar previsibilidade à **coordenação** e garantir acesso rápido para **professores e alunos**.
+Percebendo essa necessidade real, desenvolvi e apliquei o **CronoLab** diretamente no ambiente de trabalho: um sistema inteligente, transparente e robusto feito sob medida para facilitar o dia a dia dos **técnicos**, dar previsibilidade à **coordenação** e garantir acesso rápido para **professores e alunos**.
 
-### <img src="https://api.iconify.design/lucide:check-circle-2.svg?color=%233ECF8E" width="18" height="18" style="vertical-align: sub;" /> Pilares Operacionais
+### ✅ Pilares Operacionais
 
-- **Validação Automática contra Conflitos**: Bloqueio em tempo real de qualquer tentativa de agendamento duplicado para a mesma sala e horário.
-- **Acessibilidade Multiplataforma**: Experiência fluida no computador de bancada e no smartphone.
-- **Comunicação Ativa & Notificações**: Alertas nativos no navegador/área de trabalho assim que uma aula é proposta, aprovada ou ajustada.
+- **Validação Automática contra Conflitos**: Bloqueio em tempo real de qualquer tentativa de agendamento duplicado para a mesma sala e horário, com exibição clara do motivo da ocupação.
+- **Gestão Dinâmica de Laboratórios e Professores**: Cadastro, edição, reativação e desativação segura com análise de impacto e remanejamento em transação única — sem editar código nem fazer deploy.
+- **Acessibilidade Multiplataforma**: Experiência detalhada no computador de bancada e compacta com *bottom sheet* no smartphone.
+- **Comunicação Ativa & Notificações**: Alertas automáticos no navegador, app mobile (Expo Push) e Telegram via triggers no banco com resumo de alterações (*antes → depois*).
 - **Integração de Relatórios**: Exportação direta para Excel, PDF e calendários corporativos (Google Agenda, Outlook, Apple Calendar).
 
 ---
 
-## <a id="fluxo-operacional-por-perfil"></a><img src="https://api.iconify.design/lucide:users.svg?color=%231E7EC8" width="24" height="24" style="vertical-align: sub;" /> Fluxo Operacional por Perfil
+## <a id="fluxo-operacional-por-perfil"></a>👥 Fluxo Operacional por Perfil
 
 | Perfil | Atribuições no CronoLab |
 | :--- | :--- |
-| **Alunos e Visitantes** | Consulta pública da grade de aulas de qualquer curso ou laboratório em modo visitante seguro, sem necessidade de login. |
-| **Professores e Técnicos** | Agendamento de aulas práticas, envio de solicitações de revisões/provas, gestão de laboratórios favoritos e acompanhamento de bancadas. |
-| **Coordenadores** | Central unificada para aprovar/rejeitar solicitações em 1 clique, cadastro de avisos, gestão de manutenções/feriados e relatórios institucionais. |
+| **Alunos e Visitantes** | Consulta pública da grade de aulas e disponibilidade em modo visitante seguro, sem necessidade de login (dados nominais de professores ocultos ao público). |
+| **Professores e Técnicos** | Proposta de aulas práticas e revisões, seleção/sugestão de professor responsável, acompanhamento de designações e laboratórios favoritos. |
+| **Coordenadores** | Aprovação/rejeição de propostas, gestão dinâmica de laboratórios (com análise de impacto) e professores (com aprovação de sugestões e mesclagem), avisos, períodos e relatórios. |
 
 ---
 
-## <a id="demonstracao-visual-e-gifs"></a><img src="https://api.iconify.design/lucide:monitor-play.svg?color=%231E7EC8" width="24" height="24" style="vertical-align: sub;" /> Demonstração Visual & GIFs
+## <a id="mapa-do-site"></a>🗺️ Mapa do Site (Rotas e Navegação)
+
+| Área | Rota | Acesso | Finalidade |
+| :--- | :--- | :--- | :--- |
+| **Painel Inicial** | `/`, `/dashboard` | Técnico, Coordenador | KPIs do dia/ano, agenda rápida e histórico recente (Adicionadas, Editadas, Exclusões) |
+| **Calendário** | `/calendario` | Todos (incl. Visitante) | Visão semanal/diária, filtros dinâmicos por lab/curso/turno e Grade de Disponibilidade |
+| **Disponibilidade** | `/consulta-disponibilidade` | Todos | Consulta direta de horários livres e ocupados por laboratório |
+| **Agendamentos** | `/propor-aula`, `/propor-evento` | Técnico, Coordenador | Formulários de proposta/criação e edição (`/:aulaId`, `/:eventoId`) |
+| **Área do Técnico** | `/minhas-propostas`, `/minhas-designacoes`, `/revisoes` | Técnico | Acompanhamento de propostas enviadas, escalas designadas e revisões |
+| **Comunicação & Apoio** | `/avisos`, `/download-cronograma`, `/ajuda`, `/perfil` | Autenticados (`avisos`/`download`/`ajuda` públicos) | Mural de avisos, exportação PDF/Excel/iCal, FAQ e preferências/perfil |
+| **Gestão › Aprovações** | `/gerenciar-aprovacoes` | Coordenador | Aprovar ou rejeitar propostas pendentes com resolução de conflitos |
+| **Gestão › Cadastros & Operação** | `/gerenciar-laboratorios`, `/gerenciar-professores`, `/gerenciar-usuarios`, `/gerenciar-eventos-avancado`, `/gerenciar-periodos`, `/gerenciar-avisos` | Coordenador | Gestão dinâmica de laboratórios, professores, usuários, eventos, períodos bloqueados e avisos |
+| **Gestão › Análises & Sistema** | `/analise-aulas`, `/analise-eventos`, `/importar-cronograma-externo`, `/verificar-integridade`, `/backup-sistema` | Coordenador | Análises estatísticas, importação inteligente (Excel/Word/IA), integridade e backup |
 
 ---
 
-### <img src="https://api.iconify.design/lucide:monitor.svg?color=%23646CFF" width="18" height="18" style="vertical-align: sub;" /> NAVEGADOR DESKTOP (Computador)
+## <a id="demonstracao-visual-e-gifs"></a>🖥️ Demonstração Visual & GIFs
+
+### 💻 Navegador Desktop (Computador)
 
 #### 1. Modo Visitante (Acesso Público e Consulta de Aulas)
-Visualização sem necessidade de login para consulta de turmas e horários:
 ![Modo Visitante Desktop](./src/assets/gifs/visitante.gif)
 
 #### 2. Tela Inicial do Técnico
-Painel inicial do técnico para acompanhamento rápido dos laboratórios favoritos:
 ![Inicial do Técnico](./src/assets/gifs/inicial%20do%20tecnico.gif)
 
 #### 3. Propor e Agendar Aulas Práticas
-Formulário de proposta com seleção de cursos, laboratórios e horários padronizados:
 ![Propor Aulas Técnico](./src/assets/gifs/propor%20aulas%20tecnico.gif)
 ![Agendamento de Aula](./src/assets/gifs/agendamento%20de%20aula.gif)
 
 #### 4. Calendário do Próprio Técnico
-Visão dedicada do técnico para controle das suas disciplinas e horários:
 ![Calendário Próprio do Técnico](./src/assets/gifs/calendario%20proprio%20tecnico.gif)
 
 #### 5. Dashboard do Técnico
-Painel operacional para acompanhamento geral das atividades técnicas:
 ![Dashboard do Técnico](./src/assets/gifs/dashboard%20tecnico.gif)
 
 #### 6. Dashboard e Calendário do Coordenador
-Visão executiva do coordenador para gestão completa dos laboratórios:
 ![Dashboard do Coordenador](./src/assets/gifs/dashboard%20coordenador.gif)
 ![Calendário do Coordenador](./src/assets/gifs/calendario%20coordenador.gif)
 
 #### 7. Central e Gerenciador de Propostas
-Aprovação ou rejeição de agendamentos solicitados pelos professores/técnicos:
 ![Gerenciador de Propostas](./src/assets/gifs/gerenciador%20de%20propostas.gif)
 
 #### 8. Cadastro de Feriados e Manutenções Preventivas
-Bloqueio de laboratórios durante manutenções ou datas festivas:
 ![Bloqueio de Feriados e Manutenção](./src/assets/gifs/feriados.gif)
 
 #### 9. Relatórios & Download do Cronograma
-Exportação personalizada em Excel, PDF e arquivos iCal (.ics):
 ![Download de Relatórios](./src/assets/gifs/download%20relatorios.gif)
 
 #### 10. Central de Ajuda & FAQ
-Base de conhecimento integrada para sanar dúvidas da equipe:
 ![FAQ e Central de Ajuda](./src/assets/gifs/faq.gif)
 
 #### 11. Cadastro de Usuários & Configurações de Perfil
-Gerenciamento do perfil de usuário, foto e preferências de horário silencioso:
 ![Cadastro de Usuários](./src/assets/gifs/cadastro.gif)
 ![Configurações de Perfil](./src/assets/gifs/perfil.gif)
 
 ---
 
-### <img src="https://api.iconify.design/lucide:smartphone.svg?color=%23646CFF" width="18" height="18" style="vertical-align: sub;" /> NAVEGADOR MOBILE (Dispositivos Móveis / Smartphone)
+### 📱 Navegador Mobile (Smartphone)
 
 #### 1. Modo Visitante no Celular
-Interface mobile fluida para consulta rápida por alunos e professores:
 ![Modo Visitante no Celular](./src/assets/gifs/visitante-cel.gif)
 
 #### 2. Painel de Coordenadores e Técnicos no Celular
-Gestão ágil de aprovações e agendamentos na palma da mão:
 ![Coordenador e Técnico no Celular](./src/assets/gifs/coordenadoretecnico-cel.gif)
 
 ---
 
-## <a id="recursos-e-funcionalidades"></a><img src="https://api.iconify.design/lucide:layers.svg?color=%231E7EC8" width="22" height="22" style="vertical-align: sub;" /> Recursos e Funcionalidades
+## <a id="recursos-e-evolucoes"></a>✨ Recursos e Evoluções
 
-- **Calendário Interativo de Ocupação**: Blocos padronizados de horários (Matutino, Vespertino e Noturno).
-- **Categorização Visual Distinta**:
-  - **Aula Normal**: Identificação em azul institucional.
-  - **Revisão / Reforço**: Identificação em roxo.
-  - **Prova / Avaliação**: Identificação em vermelho de alto contraste.
-- **Command Palette (`Ctrl + K` / `Cmd + K`)**: Navegação global e busca instantânea de páginas, ações e laboratórios via atalho de teclado.
-- **Heatmap de Ocupação & Análise Preditiva de Demanda**: Matriz interativa de ocupação (*Laboratório × Bloco de Horário*) com cálculo preditivo de risco de saturação (*Crítico*, *Moderado*, *Baixo*).
-- **Modo Visitante Seguro**: Permite consulta de horários sem permissão de edição ou exclusão de dados.
-- **Notificações Nativas do Navegador & Telegram**: Alertas instantâneos no computador e celular via Web Push VAPID e Telegram Bot.
-- **Carregamento Suave (Skeletons)**: Shimmer loaders em listagens e tabelas substituindo spinners em tela cheia.
-- **Importação & Exportação**:
-  - Importação de cronogramas em planilhas Excel (`.xlsx`) e documentos Word (`.docx`).
-  - Exportação em **PDF**, **Excel** e arquivos de calendário **iCal (.ics)**.
+- **Laboratórios Dinâmicos (`tipos_laboratorio` + `laboratorios`)**: Criação, edição (com atualização histórica em cascata), reativação e desativação segura com **análise de impacto e remanejamento em transação única**.
+- **Cadastro de Professores (`professores`)**: Referência dedicada para os técnicos, com suporte a sugestões feitas por técnicos, aprovação pela coordenação, mesclagem de duplicados e ocultação automática para visitantes públicos.
+- **Ocupação Visível em Tempo Real (`laboratorio_ocupado`)**: Os seletores exibem apenas laboratórios ativos e mostram o motivo exato de ocupação (aula aprovada, proposta pendente, manutenção ou período bloqueado).
+- **Calendário Responsivo (PC Detalhado × Mobile Compacto)**: Cards de aulas e eventos exibem chips de laboratório/curso e detalhes no desktop, e visão compacta com sigla + *bottom sheet* no celular.
+- **Notificações Ampliadas**: Triggers no banco (`trg_notificar_aulas`, `trg_notificar_eventos`) com registro de *antes → depois*, chave anti-duplicidade (`dedupe_key`), preferências por usuário (`preferencias_notificacao`) e despacho para Web Push, Expo e Telegram.
+- **Command Palette (`Ctrl + K` / `Cmd + K`)** e **Assistente IA** integrado aos laboratórios e professores ativos do banco.
+- **Importação & Exportação**: Planilhas Excel (`.xlsx`), Word (`.docx`), PDF, Excel e iCal (`.ics`).
 
 ---
 
-## <a id="tecnologias-usadas"></a><img src="https://api.iconify.design/lucide:cpu.svg?color=%231E7EC8" width="22" height="22" style="vertical-align: sub;" /> Tecnologias Usadas
+## <a id="tecnologias-usadas"></a>🛠️ Tecnologias Usadas
 
-- **Frontend**: [React 19](https://react.dev/), [Vite 7](https://vitejs.dev/), [Material-UI (MUI v7)](https://mui.com/), [Zustand](https://zustand-demo.pmnd.rs/), [Sonner](https://sonner.emilkowal.ski/), [Dayjs](https://day.js.org/)
-- **Backend & Banco de Dados**: [Supabase](https://supabase.com/) (PostgreSQL Nativo + Auth PKCE Flow + Realtime Subscriptions + Storage + RLS)
-- **IA & Análise Preditiva**: Groq API (Proxy Serverless em `/api/groq` com Rate Limiting), Brain.js / PredictionService
+- **Frontend**: [React 19](https://react.dev/), [Vite 7](https://vitejs.dev/), [Material-UI (MUI v7)](https://mui.com/), [TanStack Query](https://tanstack.com/query/), [Zustand](https://zustand-demo.pmnd.rs/), [Sonner](https://sonner.emilkowal.ski/), [Dayjs](https://day.js.org/)
+- **Backend & Banco de Dados**: [Supabase](https://supabase.com/) (PostgreSQL + Auth PKCE + RPCs/Triggers + Realtime + Edge Functions + RLS)
+- **IA & Análise Preditiva**: Groq API (Proxy Serverless autenticado em `/api/groq`), Brain.js
 - **Hospedagem & Serverless**: [Vercel](https://vercel.com/) (Vercel Functions + Rewrites SPA)
 - **Testes & Qualidade**: [Vitest](https://vitest.dev/), Testing Library
-- **Documentos & Dados**: ExcelJS, SheetJS (`xlsx`), jsPDF, Tesseract.js (OCR)
+- **Documentos & Dados**: ExcelJS, SheetJS (`xlsx`), jsPDF, Mammoth, Tesseract.js (OCR)
 
 ---
 
-## <a id="executar-e-configurar-localmente"></a><img src="https://api.iconify.design/lucide:terminal.svg?color=%231E7EC8" width="22" height="22" style="vertical-align: sub;" /> Executar e Configurar Localmente
+## <a id="seguranca-e-lgpd"></a>🔒 Segurança & Privacidade (LGPD)
 
-Passos para executar o projeto em ambiente de desenvolvimento local ou homologação:
+O projeto conta com controles técnicos de segurança e artefatos de governança alinhados à **LGPD (Lei nº 13.709/2018)** e às resoluções da ANPD:
+
+- **Autenticação & Controle de Acesso (RLS)**: Sessão real via Supabase Auth (sem fallback local em `localStorage`) e políticas de menor privilégio em [20261218_harden_rls_policies.sql](./supabase/migrations/20261218_harden_rls_policies.sql) e [20261218_fix_is_coordenador_email.sql](./supabase/migrations/20261218_fix_is_coordenador_email.sql).
+- **Proteção de Endpoints Serverless (`/api/*` e Edge Functions)**:
+  - Proxy de IA ([api/groq.js](./api/groq.js)) exige sessão autenticada do Supabase (`Bearer` token), CORS restrito por origem (`ALLOWED_ORIGIN`) e chave `GROQ_API_KEY` isolada apenas no servidor (sem prefixo `VITE_`).
+  - Webhooks ([api/telegram-webhook.js](./api/telegram-webhook.js), [api/send-notification.js](./api/send-notification.js) e [despachar-notificacao](./supabase/functions/despachar-notificacao/index.ts)) utilizam segredos obrigatórios com comparação em tempo constante e escape HTML.
+- **Retenção, Expurgo e Anonimização (DSAR)**: Funções `anonimizar_usuario_lgpd(target_uid)` e `expurgar_dados_expirados_lgpd()` em [20261218_lgpd_retention_anonymization.sql](./supabase/migrations/20261218_lgpd_retention_anonymization.sql).
+- **Documentação de Governança (`.lgpd/`)**: [STATUS.md](./.lgpd/STATUS.md), [data-map.md](./.lgpd/data-map.md), [legal-basis.md](./.lgpd/legal-basis.md), [gaps.md](./.lgpd/gaps.md), [ROPA.md](./.lgpd/ROPA.md), [ripd-cronolab.md](./.lgpd/RIPD/ripd-cronolab.md), [privacy-policy-v1.md](./.lgpd/policies/privacy-policy-v1.md), [encarregado.md](./.lgpd/encarregado.md), [vendors.md](./.lgpd/vendors/vendors.md), [transfers.md](./.lgpd/transfers/transfers.md), [retention.md](./.lgpd/retention.md), [dsar-workflow.md](./.lgpd/dsar/dsar-workflow.md) e [runbook.md](./.lgpd/incidents/runbook.md).
+
+---
+
+## <a id="executar-e-configurar-localmente"></a>⚙️ Executar e Configurar Localmente
 
 ### 1. Clonar o Repositório
 ```bash
@@ -168,49 +176,28 @@ npm install
 ```
 
 ### 3. Configurar as Variáveis de Ambiente
-Crie um arquivo `.env` na raiz do projeto com as credenciais do Supabase:
+Crie um arquivo `.env` na raiz do projeto com as credenciais do Supabase (veja mais opções em [.env.example](./.env.example)):
 
 ```env
 VITE_SUPABASE_URL=https://seu_projeto.supabase.co
-VITE_SUPABASE_ANON_KEY=sua_chave_anonima_supabase
+VITE_SUPABASE_ANON_KEY=sua_chave_publica_supabase
 ```
 
 ### 4. Iniciar o Servidor de Desenvolvimento
 ```bash
 npm run dev
 ```
-O projeto estará disponível no endereço `http://localhost:5173`.
+Acesse `http://localhost:5173`.
 
-### 5. Executar Suíte de Testes Unitários
+### 5. Executar Testes e Build de Produção
 ```bash
 npx vitest run
-```
-
-### 6. Gerar Build de Produção
-```bash
 npm run build
 ```
 
 ---
 
-## <a id="seguranca-e-lgpd"></a><img src="https://api.iconify.design/lucide:lock.svg?color=%231E7EC8" width="22" height="22" style="vertical-align: sub;" /> Segurança & Privacidade (LGPD)
-
-O projeto conta com controles técnicos de segurança e artefatos de governança alinhados à **LGPD (Lei nº 13.709/2018)** e às resoluções da ANPD:
-
-- **Controle de Acesso e RLS (Supabase)**: Políticas de menor privilégio por operação e perfil em [20261218_harden_rls_policies.sql](./supabase/migrations/20261218_harden_rls_policies.sql), mantendo acesso público apenas para consulta da grade no modo visitante.
-- **Proteção de Endpoints Serverless (`/api/*` e Edge Functions)**:
-  - Proxy de IA ([api/groq.js](./api/groq.js)) exige sessão autenticada do Supabase (`Bearer` token), CORS restrito por origem (`ALLOWED_ORIGIN`) e chave `GROQ_API_KEY` isolada exclusivamente no servidor (sem prefixo `VITE_`).
-  - Webhooks ([api/telegram-webhook.js](./api/telegram-webhook.js), [api/send-notification.js](./api/send-notification.js) e [despachar-notificacao](./supabase/functions/despachar-notificacao/index.ts)) utilizam segredos obrigatórios com comparação em tempo constante e escape HTML.
-- **Retenção, Expurgo e Anonimização (DSAR)**: Funções `anonimizar_usuario_lgpd(target_uid)` e `expurgar_dados_expirados_lgpd()` em [20261218_lgpd_retention_anonymization.sql](./supabase/migrations/20261218_lgpd_retention_anonymization.sql) (90 dias para notificações lidas, 180 dias para logs, 24h para vínculos pendentes do Telegram).
-- **Documentação de Governança (`.lgpd/`)**:
-  - [STATUS.md](./.lgpd/STATUS.md) — estado atual e escopo verificado;
-  - [data-map.md](./.lgpd/data-map.md), [legal-basis.md](./.lgpd/legal-basis.md) e [gaps.md](./.lgpd/gaps.md) — inventário de dados, bases legais e gaps;
-  - [ROPA.md](./.lgpd/ROPA.md), [ripd-cronolab.md](./.lgpd/RIPD/ripd-cronolab.md) e [privacy-policy-v1.md](./.lgpd/policies/privacy-policy-v1.md) — minutas de ROPA, RIPD e Política de Privacidade;
-  - [encarregado.md](./.lgpd/encarregado.md), [vendors.md](./.lgpd/vendors/vendors.md), [transfers.md](./.lgpd/transfers/transfers.md), [retention.md](./.lgpd/retention.md), [dsar-workflow.md](./.lgpd/dsar/dsar-workflow.md) e [runbook.md](./.lgpd/incidents/runbook.md).
-
----
-
-## <a id="licenca-e-direitos-comerciais"></a><img src="https://api.iconify.design/lucide:shield-check.svg?color=%231E7EC8" width="22" height="22" style="vertical-align: sub;" /> Licença e Direitos Comerciais
+## <a id="licenca-e-direitos-comerciais"></a>📄 Licença e Direitos Comerciais
 
 > [!IMPORTANT]
 > **PRODUTO COMERCIAL PROPRIETÁRIO**  

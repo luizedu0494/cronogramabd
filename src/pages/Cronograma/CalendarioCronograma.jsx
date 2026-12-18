@@ -23,7 +23,6 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
 import isBetween from 'dayjs/plugin/isBetween';
 
-import { LISTA_LABORATORIOS, TIPOS_LABORATORIO } from '../../constants/laboratorios';
 import { useLaboratorios } from '../../hooks/useLaboratorios';
 import { supabase } from '../../supabaseConfig';
 
@@ -281,14 +280,12 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
                             )}
                         </>
                     )}
-                    {/* Expand inline — só desktop */}
+                    {/* Expand inline — só desktop (sem repetir Lab/Cursos já visíveis nos chips) */}
                     {!isMobile && (
                         <Collapse in={expanded && !isSelectionMode} timeout="auto" unmountOnExit>
                             <Divider sx={{ my: 1 }} />
-                            <Typography variant="body2" sx={{ color: 'text.primary' }}><strong>Lab:</strong> {aula.laboratorio || 'N/A'}</Typography>
-                            <Typography variant="body2" sx={{ color: 'text.primary' }}><strong>Cursos:</strong> {cursosNomes}</Typography>
-                            {professorVisivel && (
-                                <Typography variant="body2" sx={{ color: 'text.primary' }}><strong>Professor:</strong> {professorVisivel}</Typography>
+                            {(aula.cursos || []).length > 2 && (
+                                <Typography variant="body2" sx={{ color: 'text.primary' }}><strong>Cursos:</strong> {cursosNomes}</Typography>
                             )}
                             {!isPublicViewer && aula.proposto_por_nome && (
                                 <Typography variant="body2" sx={{ color: 'text.secondary' }}><strong>Proposto por:</strong> {aula.proposto_por_nome}</Typography>
@@ -570,6 +567,7 @@ const DayColumn = ({ day, viewMode, aulasFiltradas, eventosFiltrados, periodosBl
 };
 
 function CalendarioCronograma({ userInfo }) {
+    const { ativos: labsAtivos } = useLaboratorios();
     const theme = useTheme();
     const [searchParams, setSearchParams] = useSearchParams();
     
@@ -1198,7 +1196,7 @@ function CalendarioCronograma({ userInfo }) {
                                                 }
                                             }}
                                         >
-                                            {LISTA_LABORATORIOS.map(l => <MenuItem key={l.id} value={l.name}>{l.name}</MenuItem>)}
+                                            {labsAtivos.map(l => <MenuItem key={l.id} value={l.name}>{l.name}</MenuItem>)}
                                         </Select>
                                     </FormControl>
                                 </Grid>
@@ -1299,11 +1297,13 @@ function CalendarioCronograma({ userInfo }) {
                         <Tab value="grade" label="🟢 Grade Disponibilidade" />
                     </Tabs>
 
-                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', justifyContent: { xs: 'center', sm: 'flex-end' }, p: 1.5, bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.03)' : '#f8fafc', borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
-                        <Chip label="🎓 Aula Aprovada" size="small" sx={{ bgcolor: 'rgba(76, 175, 80, 0.15)', color: '#2e7d32', fontWeight: 700, border: '1px solid #4caf50' }} />
-                        <Chip label="⏳ Pendente" size="small" sx={{ bgcolor: 'rgba(237, 108, 2, 0.15)', color: '#d32f2f', fontWeight: 700, border: '1px dashed #ed6c02' }} />
-                        <Chip label="📝 Prova" size="small" sx={{ bgcolor: 'rgba(244, 67, 54, 0.15)', color: '#c62828', fontWeight: 700, border: '1px solid #f44336' }} />
-                    </Box>
+                    {abaCalendario === 'grade' && (
+                        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', justifyContent: { xs: 'center', sm: 'flex-end' }, p: 1.5, bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.03)' : '#f8fafc', borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
+                            <Chip label="🎓 Aula Aprovada" size="small" sx={{ bgcolor: 'rgba(76, 175, 80, 0.15)', color: '#2e7d32', fontWeight: 700, border: '1px solid #4caf50' }} />
+                            <Chip label="⏳ Pendente" size="small" sx={{ bgcolor: 'rgba(237, 108, 2, 0.15)', color: '#d32f2f', fontWeight: 700, border: '1px dashed #ed6c02' }} />
+                            <Chip label="📝 Prova" size="small" sx={{ bgcolor: 'rgba(244, 67, 54, 0.15)', color: '#c62828', fontWeight: 700, border: '1px solid #f44336' }} />
+                        </Box>
+                    )}
                 </Box>
 
                 {abaCalendario === 'grade' && (
@@ -1543,7 +1543,7 @@ function CalendarioCronograma({ userInfo }) {
                                         onChange={(e) => setBulkEditFields(p => ({ ...p, laboratorio: e.target.value }))}
                                         label="Novo Laboratório (opcional)">
                                         <MenuItem value=""><em>Não alterar</em></MenuItem>
-                                        {LISTA_LABORATORIOS.map(l => <MenuItem key={l.id} value={l.name}>{l.name}</MenuItem>)}
+                                        {labsAtivos.map(l => <MenuItem key={l.id} value={l.name}>{l.name}</MenuItem>)}
                                     </Select>
                                 </FormControl>
                             </Grid>

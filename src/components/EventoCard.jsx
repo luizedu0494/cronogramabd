@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
-import { Paper, Box, Typography, Collapse, Divider, Tooltip, IconButton, Menu, MenuItem, Chip, ButtonBase, Checkbox, ListItemIcon, ListItemText } from '@mui/material';
-import { MoreVert as MoreVertIcon, Edit as EditIcon, Delete as DeleteIcon } from '@mui/icons-material';
+import {
+    Paper, Box, Typography, Collapse, Divider, Tooltip, IconButton, Menu, MenuItem, Chip,
+    ButtonBase, Checkbox, ListItemIcon, ListItemText, SwipeableDrawer, Button, useMediaQuery, useTheme
+} from '@mui/material';
+import { MoreVert as MoreVertIcon, Edit as EditIcon, Delete as DeleteIcon, Close as CloseIcon } from '@mui/icons-material';
 import dayjs from 'dayjs';
+import { useLaboratorios } from '../hooks/useLaboratorios';
 
 const EVENT_COLORS = {
     'Manutenção': '#f44336',
@@ -14,8 +18,16 @@ const EVENT_COLORS = {
 
 const EventoCard = ({ evento, onEdit, onDelete, isCoordenador, isSelectionMode, isSelected, onToggleSelect }) => {
     const [expanded, setExpanded] = useState(false);
+    const [drawerOpen, setDrawerOpen] = useState(false);
     const [anchorEl, setAnchorEl] = useState(null);
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+    const { porNome: labsPorNome } = useLaboratorios();
     const openMenu = Boolean(anchorEl);
+
+    const labObj = evento.laboratorio && labsPorNome ? labsPorNome.get(String(evento.laboratorio).trim().toLowerCase()) : null;
+    const labSigla = labObj?.sigla || (evento.laboratorio ? evento.laboratorio.slice(0, 10) : '');
+    const labDesativado = labObj && labObj.ativo === false;
 
     const handleMenuClick = (event) => {
         event.stopPropagation();
@@ -49,10 +61,15 @@ const EventoCard = ({ evento, onEdit, onDelete, isCoordenador, isSelectionMode, 
             onToggleSelect(evento.id);
             return;
         }
-        setExpanded(!expanded);
+        if (isMobile) setDrawerOpen(true);
+        else setExpanded(!expanded);
     };
 
+    const horarioCompleto = `${formatTime(evento.dataInicio || evento.start)} - ${formatTime(evento.dataFim || evento.end)}`;
+    const horarioInicial = formatTime(evento.dataInicio || evento.start);
+
     return (
+        <>
         <Paper 
             elevation={expanded ? 6 : 2} 
             sx={{ 
@@ -106,24 +123,122 @@ const EventoCard = ({ evento, onEdit, onDelete, isCoordenador, isSelectionMode, 
                     borderRadius: 1 
                 }}
             >
-                <Box>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
-                        <Chip label={evento.tipo} size="small" sx={{ fontSize: '0.75rem', bgcolor: color, color: 'white', fontWeight: 600 }} />
+                {isMobile ? (
+                    <Box>
+                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.5, mb: 0.3, pr: isCoordenador ? 3 : 0 }}>
+                            <Typography variant="caption" fontWeight={700} color="text.secondary">
+                                {horarioInicial}{labSigla ? ` · ${labSigla}` : ''}
+                            </Typography>
+                            <Chip label={evento.tipo} size="small" sx={{ fontSize: '0.65rem', height: 18, bgcolor: color, color: 'white', fontWeight: 600 }} />
+                        </Box>
+                        <Typography variant="subtitle2" fontWeight="bold" noWrap>{evento.titulo}</Typography>
                     </Box>
-                    <Typography variant="subtitle2" fontWeight="bold" sx={{ pr: '30px', lineHeight: 1.2 }}>{evento.titulo}</Typography>
-                    <Typography variant="caption" color="text.secondary">
-                        {formatTime(evento.dataInicio || evento.start)} - {formatTime(evento.dataFim || evento.end)}
-                    </Typography>
-                </Box>
-                <Collapse in={expanded} timeout="auto" unmountOnExit>
-                    <Divider sx={{ my: 1 }} />
-                    <Box sx={{ mt: 1, pl: 1 }}>
-                        <Typography variant="body2"><strong>Laboratório:</strong> {evento.laboratorio}</Typography>
-                        {evento.descricao && <Typography variant="body2"><strong>Descrição:</strong> {evento.descricao}</Typography>}
+                ) : (
+                    <Box>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
+                            <Chip label={evento.tipo} size="small" sx={{ fontSize: '0.7rem', height: 20, bgcolor: color, color: 'white', fontWeight: 600 }} />
+                        </Box>
+                        <Typography
+                            variant="subtitle2"
+                            fontWeight="bold"
+                            sx={{
+                                pr: '30px',
+                                lineHeight: 1.2,
+                                display: '-webkit-box',
+                                WebkitLineClamp: 2,
+                                WebkitBoxOrient: 'vertical',
+                                overflow: 'hidden',
+                            }}
+                        >
+                            {evento.titulo}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
+                            {horarioCompleto}
+                        </Typography>
+                        {evento.laboratorio && (
+                            <Chip
+                                label={labDesativado ? `${evento.laboratorio} (Desativado)` : evento.laboratorio}
+                                size="small"
+                                variant="outlined"
+                                color={labDesativado ? 'default' : 'primary'}
+                                sx={{ fontSize: '0.68rem', height: 20, mb: 0.3 }}
+                            />
+                        )}
+                        {evento.descricao && (
+                            <Tooltip title={evento.descricao}>
+                                <Typography variant="caption" color="text.secondary" display="block" noWrap>
+                                    {evento.descricao}
+                                </Typography>
+                            </Tooltip>
+                        )}
                     </Box>
-                </Collapse>
+                )}
+                {!isMobile && (
+                    <Collapse in={expanded && !isSelectionMode} timeout="auto" unmountOnExit>
+                        {(evento.descricao || evento.criado_por_nome) && (
+                            <>
+                                <Divider sx={{ my: 1 }} />
+                                <Box sx={{ mt: 0.5 }}>
+                                    {evento.criado_por_nome && (
+                                        <Typography variant="body2" color="text.secondary"><strong>Criado por:</strong> {evento.criado_por_nome}</Typography>
+                                    )}
+                                    {evento.descricao && (
+                                        <Typography variant="body2" sx={{ mt: 0.3 }}><strong>Descrição:</strong> {evento.descricao}</Typography>
+                                    )}
+                                </Box>
+                            </>
+                        )}
+                    </Collapse>
+                )}
             </ButtonBase>
         </Paper>
+
+        {/* Bottom Drawer — mobile */}
+        <SwipeableDrawer
+            anchor="bottom"
+            open={drawerOpen}
+            onClose={() => setDrawerOpen(false)}
+            onOpen={() => {}}
+            disableSwipeToOpen
+            PaperProps={{ sx: { borderTopLeftRadius: 16, borderTopRightRadius: 16, pb: 4 } }}
+        >
+            <Box sx={{ display: 'flex', justifyContent: 'center', pt: 1.5, pb: 1 }}>
+                <Box sx={{ width: 40, height: 4, borderRadius: 2, bgcolor: 'divider' }} />
+            </Box>
+            <Box sx={{ px: 2, mb: 2 }}>
+                <Box sx={{ p: 1.5, borderRadius: 2, borderLeft: `5px solid ${color}`, bgcolor: `${color}18` }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                        <Box sx={{ flex: 1, pr: 1 }}>
+                            <Chip label={evento.tipo} size="small" sx={{ mb: 0.5, bgcolor: color, color: 'white', fontWeight: 'bold', fontSize: '0.65rem' }} />
+                            <Typography variant="h6" fontWeight="bold">{evento.titulo}</Typography>
+                        </Box>
+                        <IconButton size="small" onClick={() => setDrawerOpen(false)}>
+                            <CloseIcon fontSize="small" />
+                        </IconButton>
+                    </Box>
+                </Box>
+            </Box>
+            <Box sx={{ px: 2, display: 'flex', flexDirection: 'column', gap: 1.2 }}>
+                <Typography variant="body2"><strong>Horário:</strong> {horarioCompleto}</Typography>
+                {evento.laboratorio && <Typography variant="body2"><strong>Laboratório:</strong> {evento.laboratorio}</Typography>}
+                {evento.criado_por_nome && <Typography variant="body2" color="text.secondary"><strong>Criado por:</strong> {evento.criado_por_nome}</Typography>}
+                {evento.descricao && <Typography variant="body2"><strong>Descrição:</strong> {evento.descricao}</Typography>}
+                {isCoordenador && (
+                    <>
+                        <Divider sx={{ my: 0.5 }} />
+                        <Box sx={{ display: 'flex', gap: 1 }}>
+                            <Button fullWidth variant="outlined" startIcon={<EditIcon />} onClick={() => { setDrawerOpen(false); onEdit(evento); }}>
+                                Editar
+                            </Button>
+                            <Button fullWidth variant="outlined" color="error" startIcon={<DeleteIcon />} onClick={() => { setDrawerOpen(false); onDelete(evento); }}>
+                                Excluir
+                            </Button>
+                        </Box>
+                    </>
+                )}
+            </Box>
+        </SwipeableDrawer>
+        </>
     );
 };
 
