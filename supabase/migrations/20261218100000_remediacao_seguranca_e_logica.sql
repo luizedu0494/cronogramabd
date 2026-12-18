@@ -78,7 +78,9 @@ DO $$
 BEGIN
   IF to_regclass('public.aulas') IS NOT NULL THEN
     DROP POLICY IF EXISTS "aulas_insert_authenticated" ON public.aulas;
+    DROP POLICY IF EXISTS "aulas_insert_equipe" ON public.aulas;
     DROP POLICY IF EXISTS "aulas_update_authenticated" ON public.aulas;
+    DROP POLICY IF EXISTS "aulas_update_coord_or_author" ON public.aulas;
     DROP POLICY IF EXISTS "aulas_delete_coord_or_author" ON public.aulas;
 
     CREATE POLICY "aulas_insert_equipe"
