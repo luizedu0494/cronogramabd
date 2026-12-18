@@ -409,7 +409,7 @@ export class ExecutorAcoes {
     };
   }
 
-  analisarHorariosVagos(aulas: any[], criterios: CriteriosBusca): ResultadoExecucao {
+  async analisarHorariosVagos(aulas: any[], criterios: CriteriosBusca): Promise<ResultadoExecucao> {
     const dataAlvo = criterios.data || dayjs().format('DD/MM/YYYY');
     const hora = dayjs().hour();
     const min = dayjs().minute();
