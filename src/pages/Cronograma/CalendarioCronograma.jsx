@@ -27,6 +27,7 @@ import { useLaboratorios } from '../../hooks/useLaboratorios';
 import useAtalhos from '../../hooks/useAtalhos';
 import { compartilharAulaWhatsApp } from '../../utils/compartilharWhatsApp';
 import { supabase } from '../../supabaseConfig';
+import { toast } from 'sonner';
 
 import ProporAulaForm from '../../ProporAulaForm';
 import ProporEventoForm from '../../ProporEventoForm';
@@ -545,7 +546,7 @@ const DayColumn = ({ day, viewMode, aulasFiltradas, eventosFiltrados, periodosBl
                                     isCoordenador={userInfo?.role === 'coordenador'}
                                     isPublicViewer={!userInfo || userInfo?.role === 'visualizador'}
                                     onEdit={(a) => { setAulaParaAcao(a); setIsEditModalOpen(true); }}
-                                    onDelete={(a) => { setAulaParaAcao(a); setIsDeleteModalOpen(true); }}
+                                    onDelete={handleExcluirAulaComDesfazer}
                                     isSelectionMode={isSelectionMode} 
                                     isSelected={selectedAulasIds.includes(aula.id)}
                                     onToggleSelect={(id) => setSelectedAulasIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id])}
@@ -608,9 +609,28 @@ function CalendarioCronograma({ userInfo }) {
     const [periodosBloqueio, setPeriodosBloqueio] = useState([]); 
     
     const [filtros, setFiltros] = useState(() => {
+        const cursoParam = searchParams.get('curso');
+        const turnoParam = searchParams.get('turno');
+        if (cursoParam || turnoParam) {
+            const base = { laboratorio: [], cursos: cursoParam ? [cursoParam] : [], assunto: '', turno: turnoParam ? [turnoParam] : [], status: ['aprovada'], tipoConteudo: 'todos' };
+            localStorage.setItem('cronolab_minha_turma', JSON.stringify({ curso: cursoParam || '', turno: turnoParam || '' }));
+            return base;
+        }
         const saved = localStorage.getItem(STORAGE_KEY_FILTROS);
-        return saved ? JSON.parse(saved) : { laboratorio: [], cursos: [], assunto: '', turno: [], status: ['aprovada'], tipoConteudo: 'todos' };
+        if (saved) return JSON.parse(saved);
+        const turmaSaved = localStorage.getItem('cronolab_minha_turma');
+        if (turmaSaved) {
+            try {
+                const t = JSON.parse(turmaSaved);
+                return { laboratorio: [], cursos: t.curso ? [t.curso] : [], assunto: '', turno: t.turno ? [t.turno] : [], status: ['aprovada'], tipoConteudo: 'todos' };
+            } catch { /* ignore */ }
+        }
+        return { laboratorio: [], cursos: [], assunto: '', turno: [], status: ['aprovada'], tipoConteudo: 'todos' };
     });
+
+    const [minhaTurmaOpen, setMinhaTurmaOpen] = useState(false);
+    const [turmaCursoSel, setTurmaCursoSel] = useState('');
+    const [turmaTurnoSel, setTurmaTurnoSel] = useState('');
     
     const [filtrosVisiveis, setFiltrosVisiveis] = useState(() => {
         const saved = localStorage.getItem(STORAGE_KEY_FILTROS);
@@ -807,6 +827,56 @@ function CalendarioCronograma({ userInfo }) {
 
     const handleBackToWeek = () => {
         setViewMode('week');
+    };
+
+    const handleExcluirAulaComDesfazer = async (aula) => {
+        if (!aula?.id) return;
+        try {
+            const [{ data: rawAula }, { data: rawCursos }, { data: rawTecnicos }] = await Promise.all([
+                supabase.from('aulas').select('*').eq('id', aula.id).maybeSingle(),
+                supabase.from('aula_cursos').select('curso').eq('aula_id', aula.id),
+                supabase.from('aula_tecnicos').select('tecnico_uid').eq('aula_id', aula.id),
+            ]);
+
+            await registrarLogExclusao(aula, userInfo);
+            const { error: delError } = await supabase.from('aulas').delete().eq('id', aula.id);
+            if (delError) {
+                toast.error('Não foi possível excluir a aula.');
+                return;
+            }
+            fetchDados();
+
+            toast(aula?.isRevisao ? 'Revisão excluída' : 'Aula excluída', {
+                duration: 8000,
+                action: rawAula
+                    ? {
+                        label: 'Desfazer',
+                        onClick: async () => {
+                            const { error: insErr } = await supabase.from('aulas').insert(rawAula);
+                            if (insErr) {
+                                toast.error('Não foi possível restaurar a aula.');
+                                return;
+                            }
+                            if (rawCursos?.length > 0) {
+                                await supabase.from('aula_cursos').insert(
+                                    rawCursos.map((c) => ({ aula_id: rawAula.id, curso: c.curso }))
+                                );
+                            }
+                            if (rawTecnicos?.length > 0) {
+                                await supabase.from('aula_tecnicos').insert(
+                                    rawTecnicos.map((t) => ({ aula_id: rawAula.id, tecnico_uid: t.tecnico_uid }))
+                                );
+                            }
+                            toast.success('Aula restaurada');
+                            fetchDados();
+                        },
+                    }
+                    : undefined,
+            });
+        } catch (err) {
+            console.error('Erro ao excluir aula:', err);
+            toast.error('Erro ao excluir aula.');
+        }
     };
 
     useAtalhos({
@@ -1053,6 +1123,40 @@ function CalendarioCronograma({ userInfo }) {
                             </FormControl>
 
                             <Button variant={filtrosVisiveis ? "contained" : "outlined"} startIcon={<FilterListIcon />} onClick={() => setFiltrosVisiveis(!filtrosVisiveis)}>Outros Filtros</Button>
+
+                            {(!userInfo || userInfo?.role === 'visualizador') && (
+                                filtros.cursos.length > 0 || filtros.turno.length > 0 ? (
+                                    <Chip
+                                        color="primary"
+                                        variant="outlined"
+                                        label={`Minha Turma: ${[filtros.cursos[0], filtros.turno[0]].filter(Boolean).join(' · ')}`}
+                                        onDelete={() => {
+                                            localStorage.removeItem('cronolab_minha_turma');
+                                            setFiltros((prev) => ({ ...prev, cursos: [], turno: [] }));
+                                            setSearchParams((prev) => {
+                                                const next = new URLSearchParams(prev);
+                                                next.delete('curso');
+                                                next.delete('turno');
+                                                return next;
+                                            });
+                                        }}
+                                        onClick={() => {
+                                            setTurmaCursoSel(filtros.cursos[0] || '');
+                                            setTurmaTurnoSel(filtros.turno[0] || '');
+                                            setMinhaTurmaOpen(true);
+                                        }}
+                                    />
+                                ) : (
+                                    <Button
+                                        variant="outlined"
+                                        color="primary"
+                                        size="small"
+                                        onClick={() => setMinhaTurmaOpen(true)}
+                                    >
+                                        🎓 Minha Turma
+                                    </Button>
+                                )
+                            )}
                             
                             {userInfo?.role === 'coordenador' && (
                                 <Tooltip title={abaCalendario === 'grade' ? "A seleção em lote está disponível na visão de Cronograma em cartões" : "Gerenciamento em Massa"}>
@@ -1349,7 +1453,7 @@ function CalendarioCronograma({ userInfo }) {
                             perspectivaFiltro={perspectiva}
                             isCoordenador={userInfo?.role === 'coordenador'}
                             onEditAula={(aula) => { setAulaParaAcao(aula); setIsEditModalOpen(true); }}
-                            onDeleteAula={(aula) => { setAulaParaAcao(aula); setIsDeleteModalOpen(true); }}
+                            onDeleteAula={handleExcluirAulaComDesfazer}
                             onEditEvento={(evento) => { setEventoParaAcao(evento); setIsEventModalOpen(true); }}
                             onDeleteEvento={async (evento) => {
                                 if (window.confirm("Deseja realmente excluir este evento?")) {
@@ -1440,6 +1544,64 @@ function CalendarioCronograma({ userInfo }) {
                     <DialogContent sx={{ mt: 2 }}>
                         <ProporAulaForm userInfo={userInfo} currentUser={userInfo?.uid ? { uid: userInfo.uid } : null} aulaId={aulaParaAcao?.id} onCancel={() => setIsEditModalOpen(false)} onSuccess={() => { setIsEditModalOpen(false); fetchDados(); }} />
                     </DialogContent>
+                </Dialog>
+
+                <Dialog open={minhaTurmaOpen} onClose={() => setMinhaTurmaOpen(false)} maxWidth="xs" fullWidth>
+                    <DialogTitle>🎓 Minha Turma</DialogTitle>
+                    <DialogContent>
+                        <DialogContentText sx={{ mb: 2 }}>
+                            Escolha seu curso e turno para filtrar o calendário automaticamente nas próximas visitas.
+                        </DialogContentText>
+                        <FormControl fullWidth size="small" sx={{ mb: 2 }}>
+                            <InputLabel>Curso</InputLabel>
+                            <Select
+                                label="Curso"
+                                value={turmaCursoSel}
+                                onChange={(e) => setTurmaCursoSel(e.target.value)}
+                            >
+                                <MenuItem value="">Todos os cursos</MenuItem>
+                                {LISTA_CURSOS.map((c) => (
+                                    <MenuItem key={c.value} value={c.value}>{c.label}</MenuItem>
+                                ))}
+                            </Select>
+                        </FormControl>
+                        <FormControl fullWidth size="small">
+                            <InputLabel>Turno</InputLabel>
+                            <Select
+                                label="Turno"
+                                value={turmaTurnoSel}
+                                onChange={(e) => setTurmaTurnoSel(e.target.value)}
+                            >
+                                <MenuItem value="">Todos os turnos</MenuItem>
+                                <MenuItem value="matutino">Matutino</MenuItem>
+                                <MenuItem value="vespertino">Vespertino</MenuItem>
+                                <MenuItem value="noturno">Noturno</MenuItem>
+                            </Select>
+                        </FormControl>
+                    </DialogContent>
+                    <DialogActions>
+                        <Button onClick={() => setMinhaTurmaOpen(false)}>Cancelar</Button>
+                        <Button
+                            variant="contained"
+                            onClick={() => {
+                                localStorage.setItem('cronolab_minha_turma', JSON.stringify({ curso: turmaCursoSel, turno: turmaTurnoSel }));
+                                setFiltros((prev) => ({
+                                    ...prev,
+                                    cursos: turmaCursoSel ? [turmaCursoSel] : [],
+                                    turno: turmaTurnoSel ? [turmaTurnoSel] : [],
+                                }));
+                                setSearchParams((prev) => {
+                                    const next = new URLSearchParams(prev);
+                                    if (turmaCursoSel) next.set('curso', turmaCursoSel); else next.delete('curso');
+                                    if (turmaTurnoSel) next.set('turno', turmaTurnoSel); else next.delete('turno');
+                                    return next;
+                                });
+                                setMinhaTurmaOpen(false);
+                            }}
+                        >
+                            Salvar Filtro
+                        </Button>
+                    </DialogActions>
                 </Dialog>
 
                 <DialogConfirmacao 

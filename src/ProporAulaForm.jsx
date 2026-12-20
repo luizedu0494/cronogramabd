@@ -10,7 +10,7 @@ import { ArrowBack, Delete as DeleteIcon, Add as AddIcon, Lock as LockIcon, Menu
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { LocalizationProvider } from '@mui/x-date-pickers';
 import { DatePicker } from '@mui/x-date-pickers';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { supabase } from './supabaseConfig';
 import { aulaService } from './services/aulaService';
 import dayjs from 'dayjs';
@@ -75,8 +75,32 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
     const [openDuplicateDialog, setOpenDuplicateDialog] = useState(false);
     const [conflitos, setConflitos] = useState([]);
     const [copiedTecnicos, setCopiedTecnicos] = useState(null);
+    const [searchParams] = useSearchParams();
     const { ativos: labsAtivos, tipos: tiposLab } = useLaboratorios();
     const { ativos: professoresAtivos, sugerirProfessor, refetch: refetchProfessores } = useProfessores(Boolean(userInfo));
+
+    useEffect(() => {
+        if (aulaId) return;
+        const labParam = searchParams.get('lab');
+        const dataParam = searchParams.get('data');
+        const horarioParam = searchParams.get('horario');
+        if (!labParam && !dataParam && !horarioParam) return;
+
+        setFormData((prev) => {
+            const next = { ...prev };
+            if (dataParam && dayjs(dataParam).isValid()) {
+                next.dataInicio = dayjs(dataParam);
+            }
+            if (horarioParam) {
+                next.horarioSlotString = [horarioParam];
+            }
+            if (labParam) {
+                const labInfo = (labsAtivos || []).find((l) => l.name === labParam);
+                next.dynamicLabs = [{ tipo: labInfo?.tipo || '', laboratorios: [labParam] }];
+            }
+            return next;
+        });
+    }, [searchParams, aulaId, labsAtivos]);
     const primeiroSlot = formData.horarioSlotString?.[0];
     const [ocupInicioISO, ocupFimISO] = React.useMemo(() => {
         if (!formData.dataInicio || !dayjs(formData.dataInicio).isValid() || !primeiroSlot) return [null, null];
@@ -1585,7 +1609,7 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                 <Dialog open={openDuplicateDialog} onClose={() => setOpenDuplicateDialog(false)} maxWidth="sm" fullWidth>
                     <DialogTitle>Conflito de Horário</DialogTitle>
                     <DialogContent>
-                        <Typography>Alguns horários selecionados já possuem agendamentos. O que deseja fazer?</Typography>
+                        <Typography sx={{ mb: 1 }}>Alguns horários selecionados já possuem agendamentos. O que deseja fazer?</Typography>
                         <List>
                             {conflitos.map((c, i) => (
                                 <ListItem key={i} divider>
@@ -1593,11 +1617,46 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                 </ListItem>
                             ))}
                         </List>
+                        {conflitos.length > 0 && (() => {
+                            const primeiro = conflitos[0].novaAula;
+                            const labAtual = (labsAtivos || []).find((l) => l.name === primeiro.laboratorioSelecionado);
+                            const alternativasLabs = (labsAtivos || [])
+                                .filter((l) => l.name !== primeiro.laboratorioSelecionado && (!labAtual?.tipo || l.tipo === labAtual.tipo))
+                                .slice(0, 3);
+                            if (alternativasLabs.length === 0) return null;
+                            return (
+                                <Box sx={{ mt: 2, p: 1.5, borderRadius: 2, bgcolor: 'action.hover' }}>
+                                    <Typography variant="caption" fontWeight={700} display="block" sx={{ mb: 1 }}>
+                                        💡 Sugestões de laboratórios similares para testar:
+                                    </Typography>
+                                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                                        {alternativasLabs.map((alt) => (
+                                            <Button
+                                                key={alt.name}
+                                                size="small"
+                                                variant="outlined"
+                                                onClick={() => {
+                                                    setFormData((prev) => ({
+                                                        ...prev,
+                                                        dynamicLabs: [{ tipo: alt.tipo || '', laboratorios: [alt.name] }],
+                                                    }));
+                                                    setOpenDuplicateDialog(false);
+                                                }}
+                                            >
+                                                Usar {alt.name}
+                                            </Button>
+                                        ))}
+                                    </Box>
+                                </Box>
+                            );
+                        })()}
                     </DialogContent>
                     <DialogActions>
                         <Button onClick={() => setOpenDuplicateDialog(false)}>Cancelar</Button>
-                        <Button onClick={() => handleAulasComConflito(false)} color="primary">Ignorar Conflitos</Button>
-                        <Button onClick={() => handleAulasComConflito(true)} color="error" variant="contained">Substituir Existentes</Button>
+                        <Button onClick={() => handleAulasComConflito(false)} color="primary">Manter só as sem conflito</Button>
+                        <Button onClick={() => handleAulasComConflito(true)} color="error" variant="contained">
+                            Substituir existentes (apaga {conflitos.length})
+                        </Button>
                     </DialogActions>
                 </Dialog>
                 <Dialog open={openKeepDataDialog} onClose={() => handleKeepData(false)} maxWidth="sm" fullWidth>

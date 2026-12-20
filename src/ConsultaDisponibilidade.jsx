@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   Container, Paper, Typography, Box, Grid, Button, Checkbox, FormControlLabel,
   FormGroup, Divider, Card, CardContent, Chip, CircularProgress, Alert, Snackbar,
@@ -41,6 +42,8 @@ const DIAS_SEMANA_OPCOES = [
 ];
 
 export default function ConsultaDisponibilidade() {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { consultarDisponibilidade, resultados, loading, error } = useDisponibilidade();
 
   // Estados dos Filtros
@@ -49,6 +52,19 @@ export default function ConsultaDisponibilidade() {
   const [diasSemana, setDiasSemana] = useState([2, 4]); // Terça e Quinta por padrão
   const [horarios, setHorarios] = useState(['13:00-15:10', '15:30-18:00']);
   const [laboratorios, setLaboratorios] = useState(LISTA_LABORATORIOS.slice(0, 3).map(l => l.name));
+
+  useEffect(() => {
+    const labParam = searchParams.get('lab');
+    const dataParam = searchParams.get('data');
+    if (labParam) {
+      setLaboratorios([labParam]);
+    }
+    if (dataParam && dayjs(dataParam).isValid()) {
+      const d = dayjs(dataParam);
+      setDataInicio(d);
+      setDataFim(d.add(1, 'month'));
+    }
+  }, [searchParams]);
   const [apenasLivres, setApenasLivres] = useState(false);
   const [consultaRealizada, setConsultaRealizada] = useState(false);
   const [expandedCards, setExpandedCards] = useState({});
@@ -555,13 +571,23 @@ export default function ConsultaDisponibilidade() {
                             {/* Resumo de slots */}
                             <Box display="flex" flexWrap="wrap" gap={1} mt={1.5}>
                               {res.slotsStatus.map((slot, idx) => (
-                                <Chip
-                                  key={idx}
-                                  label={`${slot.laboratorio} (${slot.horario})`}
-                                  size="small"
-                                  color={slot.livre ? 'success' : 'error'}
-                                  variant={slot.livre ? 'outlined' : 'filled'}
-                                />
+                                <Tooltip key={idx} title={slot.livre ? 'Clique para agendar neste horário' : 'Horário ocupado'}>
+                                  <Chip
+                                    label={slot.livre ? `${slot.laboratorio} (${slot.horario}) • Agendar` : `${slot.laboratorio} (${slot.horario})`}
+                                    size="small"
+                                    color={slot.livre ? 'success' : 'error'}
+                                    variant={slot.livre ? 'outlined' : 'filled'}
+                                    clickable={slot.livre}
+                                    onClick={
+                                      slot.livre
+                                        ? () =>
+                                            navigate(
+                                              `/propor-aula?lab=${encodeURIComponent(slot.laboratorio)}&data=${res.dataIso}&horario=${encodeURIComponent(slot.horario)}`
+                                            )
+                                        : undefined
+                                    }
+                                  />
+                                </Tooltip>
                               ))}
                             </Box>
 
