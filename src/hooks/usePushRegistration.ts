@@ -10,25 +10,34 @@ export function usePushRegistration(uid?: string) {
     async function registerPush() {
       try {
         if (Platform.OS === 'web') {
-          // Registrar Web Push / VAPID na Web
-          if ('serviceWorker' in navigator && 'PushManager' in window) {
-            const permission = await Notification.requestPermission();
-            if (permission === 'granted') {
-              const DEFAULT_VAPID_PUBLIC_KEY = 'BLjEhLkPJrJlWbtKRvyGR2fZhFQvm9SEj-zm0aulM55fDJVkjJsZMGwe95sAVs6IGyFyFA_t0fFfhfQNijH66I4';
-              const vapidKey = import.meta.env.VITE_VAPID_PUBLIC_KEY || process.env.EXPO_PUBLIC_VAPID_KEY || DEFAULT_VAPID_PUBLIC_KEY;
-              if (vapidKey) {
-                const reg = await navigator.serviceWorker.ready;
-                const subscription = await reg.pushManager.subscribe({
+          // Registrar Web Push / VAPID apenas se a permissão já foi concedida pelo usuário
+          if ('serviceWorker' in navigator && 'PushManager' in window && Notification.permission === 'granted') {
+            const DEFAULT_VAPID_PUBLIC_KEY = 'BLjEhLkPJrJlWbtKRvyGR2fZhFQvm9SEj-zm0aulM55fDJVkjJsZMGwe95sAVs6IGyFyFA_t0fFfhfQNijH66I4';
+            const vapidKey = import.meta.env.VITE_VAPID_PUBLIC_KEY || process.env.EXPO_PUBLIC_VAPID_KEY || DEFAULT_VAPID_PUBLIC_KEY;
+            if (vapidKey) {
+              const reg = await navigator.serviceWorker.ready;
+              const existingSub = await reg.pushManager.getSubscription();
+              const subscription =
+                existingSub ||
+                (await reg.pushManager.subscribe({
                   userVisibleOnly: true,
                   applicationServerKey: vapidKey,
-                });
+                }));
 
-                await supabase.from('push_subscriptions').upsert({
-                  user_uid: uid,
-                  endpoint: subscription.endpoint,
-                  keys: subscription.toJSON().keys,
-                  updated_at: new Date().toISOString(),
-                });
+              const keys = subscription.toJSON().keys || {};
+              if (keys.p256dh && keys.auth) {
+                await supabase.from('push_subscriptions').upsert(
+                  {
+                    user_uid: uid,
+                    endpoint: subscription.endpoint,
+                    p256dh: keys.p256dh,
+                    auth: keys.auth,
+                    user_agent: navigator.userAgent.slice(0, 255),
+                    ativo: true,
+                    atualizado_em: new Date().toISOString(),
+                  },
+                  { onConflict: 'endpoint' }
+                );
               }
             }
           }
@@ -44,12 +53,16 @@ export function usePushRegistration(uid?: string) {
             const tokenData = await Notifications.getExpoPushTokenAsync();
             const expoPushToken = tokenData.data;
 
-            await supabase.from('push_tokens_mobile').upsert({
-              user_id: uid,
-              expo_push_token: expoPushToken,
-              platform: Platform.OS,
-              updated_at: new Date().toISOString(),
-            });
+            await supabase.from('push_tokens_mobile').upsert(
+              {
+                user_uid: uid,
+                expo_token: expoPushToken,
+                platform: Platform.OS,
+                ativo: true,
+                atualizado_em: new Date().toISOString(),
+              },
+              { onConflict: 'expo_token' }
+            );
           }
         }
       } catch (error) {

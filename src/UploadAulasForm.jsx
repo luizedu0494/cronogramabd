@@ -14,7 +14,7 @@ import {
 import { useTheme, alpha } from '@mui/material/styles';
 import ErrorIcon from '@mui/icons-material/Error';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import * as XLSX from 'xlsx';
+import { lerPlanilhaComoObjetos } from './utils/excelReader';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
@@ -107,46 +107,39 @@ function UploadAulasForm() {
     setLoading(true);
     showFeedback('Lendo e validando planilha...', 'info');
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const data = new Uint8Array(event.target.result);
-        const workbook = XLSX.read(data, { type: 'array', cellDates: false }); 
-        const sheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[sheetName];
-        const jsonData = XLSX.utils.sheet_to_json(worksheet, { raw: false, defval: "" });
+    try {
+      const abas = await lerPlanilhaComoObjetos(selectedFile);
+      const jsonData = abas[0]?.rows || [];
 
-        if (jsonData.length === 0) {
-          showFeedback('Planilha vazia ou sem dados (verifique cabeçalhos).', 'error');
-          setLoading(false); return;
-        }
-
-        const processedResults = jsonData.map((rowRaw, index) => {
-          const rowData = {};
-          for (const expectedHeader of EXPECTED_HEADERS) {
-            const firestoreField = HEADER_TO_FIELD_MAP[expectedHeader];
-            if (firestoreField) rowData[firestoreField] = rowRaw[expectedHeader] !== undefined ? String(rowRaw[expectedHeader]).trim() : "";
-          }
-          for (const key of Object.values(HEADER_TO_FIELD_MAP)) {
-              if (rowData[key] === undefined) rowData[key] = "";
-          }
-          const validation = validateRow(rowData, index);
-          return { originalRowIndex: index + 2, rawDataFromSheet: rowRaw, ...rowData, ...validation.processedRow, _validation: validation };
-        });
-        
-        setParsedData(processedResults);
-        setShowPreview(true);
-        const errorCount = processedResults.filter(r => !r._validation.isValid).length;
-        const validCount = processedResults.length - errorCount;
-        showFeedback(`Pré-visualização: ${validCount} aulas válidas, ${errorCount} com erros.`, errorCount > 0 ? 'warning' : (validCount > 0 ? 'success' : 'info') );
-      } catch (err) {
-        console.error("Erro ao processar arquivo Excel:", err);
-        showFeedback(`Erro ao ler planilha: ${err.message}`, 'error');
-      } finally {
-        setLoading(false); 
+      if (jsonData.length === 0) {
+        showFeedback('Planilha vazia ou sem dados (verifique cabeçalhos).', 'error');
+        setLoading(false); return;
       }
-    };
-    reader.readAsArrayBuffer(selectedFile);
+
+      const processedResults = jsonData.map((rowRaw, index) => {
+        const rowData = {};
+        for (const expectedHeader of EXPECTED_HEADERS) {
+          const firestoreField = HEADER_TO_FIELD_MAP[expectedHeader];
+          if (firestoreField) rowData[firestoreField] = rowRaw[expectedHeader] !== undefined ? String(rowRaw[expectedHeader]).trim() : "";
+        }
+        for (const key of Object.values(HEADER_TO_FIELD_MAP)) {
+            if (rowData[key] === undefined) rowData[key] = "";
+        }
+        const validation = validateRow(rowData, index);
+        return { originalRowIndex: index + 2, rawDataFromSheet: rowRaw, ...rowData, ...validation.processedRow, _validation: validation };
+      });
+      
+      setParsedData(processedResults);
+      setShowPreview(true);
+      const errorCount = processedResults.filter(r => !r._validation.isValid).length;
+      const validCount = processedResults.length - errorCount;
+      showFeedback(`Pré-visualização: ${validCount} aulas válidas, ${errorCount} com erros.`, errorCount > 0 ? 'warning' : (validCount > 0 ? 'success' : 'info') );
+    } catch (err) {
+      console.error("Erro ao processar arquivo Excel:", err);
+      showFeedback(`Erro ao ler planilha: ${err.message}`, 'error');
+    } finally {
+      setLoading(false); 
+    }
   };
 
   const handleActualImport = async () => {

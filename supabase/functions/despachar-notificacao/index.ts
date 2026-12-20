@@ -61,14 +61,24 @@ serve(async (req: Request) => {
       supabase.from('push_subscriptions').select('endpoint, p256dh, auth').eq('user_uid', uid).eq('ativo', true),
       supabase.from('push_tokens_mobile').select('expo_token').eq('user_uid', uid).eq('ativo', true),
       supabase.from('users').select('telegram_chat_id').eq('uid', uid).maybeSingle(),
-      supabase.from('preferencias_notificacao').select('receber_push, receber_telegram').eq('user_uid', uid).maybeSingle(),
+      supabase
+        .from('preferencias_notificacao')
+        .select('receber_push, receber_telegram, silencio_inicio, silencio_fim')
+        .eq('user_uid', uid)
+        .maybeSingle(),
     ]);
 
-    const podePush = prefRow?.receber_push ?? true;
-    const podeTelegram = prefRow?.receber_telegram ?? true;
+    const ehUrgente = notificacao.tipo === 'aviso_urgente';
+    const emSilencio = !ehUrgente && estaEmHorarioSilencio(prefRow?.silencio_inicio, prefRow?.silencio_fim);
+    const podePush = (prefRow?.receber_push ?? true) && !emSilencio;
+    const podeTelegram = (prefRow?.receber_telegram ?? true) && !emSilencio;
 
     const pushData = {
+      id: notificacao.id,
+      tag: `notif-${notificacao.id}`,
       tipo: notificacao.tipo,
+      urgente: ehUrgente,
+      url: resolverUrlNotificacao(notificacao),
       aulaId: notificacao.aula_id || null,
       eventoId: notificacao.evento_id || null,
       avisoId: notificacao.aviso_id || null,
@@ -91,10 +101,21 @@ serve(async (req: Request) => {
       webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
       for (const sub of webSubs) {
         envios.push(
-          webpush.sendNotification(
-            { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-            pushPayload
-          ).catch((err: any) => console.error('Erro ao enviar Web Push:', err))
+          webpush
+            .sendNotification(
+              { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+              pushPayload
+            )
+            .catch(async (err: any) => {
+              if (err?.statusCode === 404 || err?.statusCode === 410) {
+                await supabase
+                  .from('push_subscriptions')
+                  .update({ ativo: false, atualizado_em: new Date().toISOString() })
+                  .eq('endpoint', sub.endpoint);
+                return;
+              }
+              console.error('Erro ao enviar Web Push:', err);
+            })
         );
       }
     }
@@ -119,7 +140,26 @@ serve(async (req: Request) => {
             'Accept-Encoding': 'gzip, deflate',
           },
           body: JSON.stringify(messages),
-        }).then(res => res.json()).catch((err: any) => console.error('Erro Expo Push:', err))
+        })
+          .then(async (res) => {
+            const result = await res.json();
+            const tickets = Array.isArray(result?.data) ? result.data : [];
+            const tokensMortos = tickets
+              .map((ticket: any, idx: number) =>
+                ticket?.status === 'error' && ticket?.details?.error === 'DeviceNotRegistered'
+                  ? mobileTokens[idx]?.expo_token
+                  : null
+              )
+              .filter(Boolean);
+            if (tokensMortos.length > 0) {
+              await supabase
+                .from('push_tokens_mobile')
+                .update({ ativo: false, atualizado_em: new Date().toISOString() })
+                .in('expo_token', tokensMortos);
+            }
+            return result;
+          })
+          .catch((err: any) => console.error('Erro Expo Push:', err))
       );
     }
 
@@ -158,4 +198,41 @@ function mapearCanalAndroid(tipo: string): string {
   if (tipo.includes('designa') || tipo === 'aprovacao_proposta') return 'cronolab-designacoes';
   if (tipo.includes('aviso')) return 'cronolab-avisos';
   return 'cronolab-aulas';
+}
+
+function resolverUrlNotificacao(notificacao: NotificationRecord): string {
+  if (notificacao.tipo === 'aprovacao_proposta') {
+    return `/gerenciar-aprovacoes?proposta=${notificacao.aula_id ?? ''}`;
+  }
+  if (notificacao.tipo.startsWith('aviso')) {
+    return `/avisos?aviso=${notificacao.aviso_id ?? ''}`;
+  }
+  if (notificacao.aula_id) {
+    return `/calendario?aula=${notificacao.aula_id}`;
+  }
+  return '/';
+}
+
+function estaEmHorarioSilencio(inicio?: string | null, fim?: string | null): boolean {
+  if (!inicio || !fim) return false;
+  const agora = new Date();
+  const maceioStr = agora.toLocaleTimeString('pt-BR', {
+    timeZone: 'America/Maceio',
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const [h, m] = maceioStr.split(':').map(Number);
+  const [hi, mi] = inicio.slice(0, 5).split(':').map(Number);
+  const [hf, mf] = fim.slice(0, 5).split(':').map(Number);
+  if ([h, m, hi, mi, hf, mf].some(Number.isNaN)) return false;
+
+  const atualMin = h * 60 + m;
+  const iniMin = hi * 60 + mi;
+  const fimMin = hf * 60 + mf;
+
+  if (iniMin <= fimMin) {
+    return atualMin >= iniMin && atualMin < fimMin;
+  }
+  return atualMin >= iniMin || atualMin < fimMin;
 }

@@ -18,7 +18,7 @@ import {
   Info, Calendar, Clock, FlaskConical, BookOpen, Loader2,
   FileSpreadsheet, File
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import { lerPlanilhaComoObjetos } from './utils/excelReader';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
@@ -57,30 +57,21 @@ const HORARIOS_PADRAO = [
  * Extrai texto de um arquivo Excel/CSV e retorna linhas candidatas a aulas
  */
 async function parsearExcel(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const data = new Uint8Array(e.target.result);
-        const wb = XLSX.read(data, { type: 'array', cellDates: false });
-        const todasLinhas = [];
+  try {
+    const abas = await lerPlanilhaComoObjetos(file);
+    const todasLinhas = [];
 
-        wb.SheetNames.forEach((sheetName) => {
-          const ws = wb.Sheets[sheetName];
-          const json = XLSX.utils.sheet_to_json(ws, { raw: false, defval: '' });
-          json.forEach((row) => {
-            const textoLinha = Object.values(row).join(' | ');
-            todasLinhas.push({ texto: textoLinha, dadosBrutos: row, fonte: `Planilha: ${sheetName}` });
-          });
-        });
+    abas.forEach(({ sheetName, rows }) => {
+      rows.forEach((row) => {
+        const textoLinha = Object.values(row).join(' | ');
+        todasLinhas.push({ texto: textoLinha, dadosBrutos: row, fonte: `Planilha: ${sheetName}` });
+      });
+    });
 
-        resolve(todasLinhas);
-      } catch (err) {
-        reject(new Error(`Erro ao ler Excel: ${err.message}`));
-      }
-    };
-    reader.readAsArrayBuffer(file);
-  });
+    return todasLinhas;
+  } catch (err) {
+    throw new Error(`Erro ao ler Excel: ${err.message}`);
+  }
 }
 
 /**

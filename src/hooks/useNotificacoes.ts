@@ -74,17 +74,25 @@ export function useNotificacoes(uid?: string) {
           const novaNotificacao = payload.new as NotificacaoItem;
           setNotificacoes(prev => [novaNotificacao, ...prev]);
 
-          // Disparar Notificação Local de Desktop (funciona 100% sem servidores Push externos e imune a AdBlock)
+          // Disparar Notificação Local apenas se não houver assinatura Web Push ativa (evita duplicidade no desktop)
           if ('Notification' in window && Notification.permission === 'granted') {
-            try {
-              new Notification(novaNotificacao.titulo || 'Nova Notificação - CronoLab', {
-                body: novaNotificacao.corpo || '',
-                icon: '/icons/icon-192x192.png',
-                tag: novaNotificacao.id,
-              });
-            } catch (e) {
-              console.warn('Erro ao disparar notificação local:', e);
-            }
+            const dispararLocal = async () => {
+              try {
+                if ('serviceWorker' in navigator && 'PushManager' in window) {
+                  const reg = await navigator.serviceWorker.getRegistration();
+                  const sub = reg ? await reg.pushManager.getSubscription() : null;
+                  if (sub) return;
+                }
+                new Notification(novaNotificacao.titulo || 'Nova Notificação - CronoLab', {
+                  body: novaNotificacao.corpo || '',
+                  icon: '/icons/icon-192x192.png',
+                  tag: `notif-${novaNotificacao.id}`,
+                });
+              } catch (e) {
+                console.warn('Erro ao disparar notificação local:', e);
+              }
+            };
+            void dispararLocal();
           }
         }
       );

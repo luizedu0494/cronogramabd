@@ -24,7 +24,7 @@ self.addEventListener('push', (event) => {
     body,
     icon: '/icons/icon-192x192.png',
     badge: '/icons/badge-72x72.png',
-    tag: data.tag || 'cronolab-geral',
+    tag: data.tag || (data.id ? `notif-${data.id}` : 'cronolab-geral'),
     requireInteraction: data.urgente === true,
     data,
     actions: gerarAcoes(data.tipo),
@@ -43,7 +43,7 @@ function gerarAcoes(tipo) {
     aula_excluida:     [{ action: 'ver', title: '🗓 Ver Calendário' }],
     aprovacao_proposta:[{ action: 'ver_detalhes', title: '🔍 Detalhes' }],
     aviso_urgente:     [{ action: 'ver_aviso', title: '📢 Ver Aviso' }],
-    lembrete_aula:     [{ action: 'ver', title: '📅 Ver Aula' }, { action: 'snooze', title: '🔔 +30min' }],
+    lembrete_aula:     [{ action: 'ver', title: '📅 Ver Aula' }],
     evento_manutencao: [{ action: 'ver', title: '🔧 Ver Evento' }],
   };
   return mapa[tipo] ?? [{ action: 'ver', title: '🔗 Abrir CronoLab' }];
@@ -58,24 +58,9 @@ self.addEventListener('notificationclick', (event) => {
     ver:          `/calendario?aula=${data.aulaId ?? ''}`,
     ver_detalhes: `/gerenciar-aprovacoes?proposta=${data.aulaId ?? ''}`,
     ver_aviso:    `/avisos?aviso=${data.avisoId ?? ''}`,
-    snooze:       null,
   };
 
-  if (action === 'snooze' && data.aulaId) {
-    event.waitUntil(
-      new Promise(resolve => setTimeout(async () => {
-        await self.registration.showNotification('🔔 Lembrete — ' + (data.assunto ?? 'Aula'), {
-          body: data.body ?? '',
-          tag: 'snooze-' + data.aulaId,
-          data,
-        });
-        resolve();
-      }, 30 * 60 * 1000))
-    );
-    return;
-  }
-
-  const url = rotas[action] ?? '/';
+  const url = data.url || rotas[action] || '/';
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {

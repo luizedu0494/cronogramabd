@@ -4,7 +4,7 @@ import { userService } from '../../services/userService';
 import { registrarWebPush, revogarWebPush } from '../../services/webPushService';
 import {
     Container, Typography, Box, Paper, CircularProgress, Alert, Button, Grid,
-    TextField, Snackbar, Avatar, Card, CardContent, Divider, Chip
+    TextField, Snackbar, Avatar, Card, Divider, Switch, FormControlLabel, Stack
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import NotificationsIcon from '@mui/icons-material/Notifications';
@@ -24,6 +24,13 @@ function ConfiguracoesPerfil() {
     const [pushAtivo, setPushAtivo] = useState(false);
     const [pushLoading, setPushLoading] = useState(false);
 
+    const [receberInApp, setReceberInApp] = useState(true);
+    const [receberPush, setReceberPush] = useState(true);
+    const [silencioInicio, setSilencioInicio] = useState('22:00');
+    const [silencioFim, setSilencioFim] = useState('07:00');
+    const [tiposDesabilitados, setTiposDesabilitados] = useState([]);
+    const [salvandoPrefs, setSalvandoPrefs] = useState(false);
+
     useEffect(() => {
         const fetchProfileAndPushStatus = async () => {
             setLoading(true);
@@ -37,6 +44,22 @@ function ConfiguracoesPerfil() {
                         setUserProfile(data);
                         setEditedName(data.name || '');
                         setPhotoURL(data.photo_url || data.photoURL || '');
+
+                        if (data.uid) {
+                            const { data: prefs } = await supabase
+                                .from('preferencias_notificacao')
+                                .select('receber_in_app, receber_push, silencio_inicio, silencio_fim, tipos_desabilitados')
+                                .eq('user_uid', data.uid)
+                                .maybeSingle();
+
+                            if (prefs) {
+                                setReceberInApp(prefs.receber_in_app ?? true);
+                                setReceberPush(prefs.receber_push ?? true);
+                                setSilencioInicio(prefs.silencio_inicio ? prefs.silencio_inicio.slice(0, 5) : '');
+                                setSilencioFim(prefs.silencio_fim ? prefs.silencio_fim.slice(0, 5) : '');
+                                setTiposDesabilitados(Array.isArray(prefs.tipos_desabilitados) ? prefs.tipos_desabilitados : []);
+                            }
+                        }
                     } else {
                         setError("Perfil não encontrado no banco de dados.");
                     }
@@ -44,8 +67,14 @@ function ConfiguracoesPerfil() {
                     setError("Sessão do usuário não identificada.");
                 }
 
-                if ('Notification' in window) {
-                    setPushAtivo(Notification.permission === 'granted');
+                if ('Notification' in window && Notification.permission === 'granted') {
+                    if ('serviceWorker' in navigator && 'PushManager' in window) {
+                        const reg = await navigator.serviceWorker.getRegistration('/sw.js') || await navigator.serviceWorker.getRegistration();
+                        const sub = reg ? await reg.pushManager.getSubscription() : null;
+                        setPushAtivo(Boolean(sub));
+                    } else {
+                        setPushAtivo(true);
+                    }
                 }
             } catch (err) {
                 console.error("Erro ao carregar perfil:", err);
@@ -108,7 +137,9 @@ function ConfiguracoesPerfil() {
         } catch (err) {
             console.error('Erro ao atualizar foto de perfil:', err);
         }
-    }; const handleTogglePush = async () => {
+    };
+
+    const handleTogglePush = async () => {
         setPushLoading(true);
         try {
             if (pushAtivo) {
@@ -116,7 +147,7 @@ function ConfiguracoesPerfil() {
                     await revogarWebPush(userProfile.uid);
                 }
                 setPushAtivo(false);
-                setSnackbarMessage('Notificações nativas do navegador desativadas.');
+                setSnackbarMessage('Notificações Push do navegador desativadas.');
                 setSnackbarSeverity('info');
             } else {
                 if (!('Notification' in window)) {
@@ -126,13 +157,19 @@ function ConfiguracoesPerfil() {
                     return;
                 }
 
-                const perm = await Notification.requestPermission();
-                if (perm === 'granted') {
+                if (!userProfile?.uid) {
+                    setSnackbarMessage('Usuário não identificado para registrar notificações Push.');
+                    setSnackbarSeverity('error');
+                    setOpenSnackbar(true);
+                    return;
+                }
+
+                const resultado = await registrarWebPush(userProfile.uid);
+                if (resultado.sucesso) {
                     setPushAtivo(true);
-                    setSnackbarMessage('✅ Notificações de Área de Trabalho / Navegador ativadas com sucesso!');
+                    setSnackbarMessage('✅ Notificações Push ativadas e registradas neste navegador!');
                     setSnackbarSeverity('success');
 
-                    // Disparar teste imediato de notificação
                     try {
                         new Notification('🔔 CronoLab Notificações Ativas', {
                             body: 'Você receberá alertas instantâneos diretamente no seu computador ou dispositivo!',
@@ -140,7 +177,7 @@ function ConfiguracoesPerfil() {
                         });
                     } catch (e) { }
                 } else {
-                    setSnackbarMessage('Permissão de notificação negada no navegador. Ative as permissões ao lado da barra de endereço.');
+                    setSnackbarMessage(resultado.mensagem || 'Permissão de notificação negada no navegador.');
                     setSnackbarSeverity('warning');
                 }
             }
@@ -149,6 +186,50 @@ function ConfiguracoesPerfil() {
             console.error('Erro ao alterar Notificações:', err);
         } finally {
             setPushLoading(false);
+        }
+    };
+
+    const toggleGrupoTipos = (tiposGrupo) => {
+        setTiposDesabilitados((prev) => {
+            const todosDesabilitados = tiposGrupo.every((t) => prev.includes(t));
+            if (todosDesabilitados) {
+                return prev.filter((t) => !tiposGrupo.includes(t));
+            }
+            return Array.from(new Set([...prev, ...tiposGrupo]));
+        });
+    };
+
+    const handleSalvarPreferencias = async () => {
+        if (!userProfile?.uid) return;
+        setSalvandoPrefs(true);
+        try {
+            const { error: prefError } = await supabase
+                .from('preferencias_notificacao')
+                .upsert(
+                    {
+                        user_uid: userProfile.uid,
+                        receber_in_app: receberInApp,
+                        receber_push: receberPush,
+                        silencio_inicio: silencioInicio || null,
+                        silencio_fim: silencioFim || null,
+                        tipos_desabilitados: tiposDesabilitados,
+                        updated_at: new Date().toISOString(),
+                    },
+                    { onConflict: 'user_uid' }
+                );
+
+            if (prefError) throw prefError;
+
+            setSnackbarMessage('Preferências de notificação salvas com sucesso!');
+            setSnackbarSeverity('success');
+            setOpenSnackbar(true);
+        } catch (err) {
+            console.error('Erro ao salvar preferências:', err);
+            setSnackbarMessage(`Erro ao salvar preferências: ${err.message}`);
+            setSnackbarSeverity('error');
+            setOpenSnackbar(true);
+        } finally {
+            setSalvandoPrefs(false);
         }
     };
 
@@ -220,33 +301,93 @@ function ConfiguracoesPerfil() {
                         </Typography>
                         <Card variant="outlined" sx={{ p: 2.5, bgcolor: 'background.paper', borderRadius: 2 }}>
                             <Typography variant="body2" color="text.secondary" paragraph>
-                                Escolha quando e como você quer ser notificado sobre designações e avisos da equipe.
+                                Escolha por quais canais, quais eventos e em quais horários você deseja receber alertas (avisos urgentes e desativação de laboratórios sempre são entregues).
                             </Typography>
+
+                            <Stack spacing={1} sx={{ mb: 2.5 }}>
+                                <FormControlLabel
+                                    control={
+                                        <Switch
+                                            checked={receberInApp}
+                                            onChange={(e) => setReceberInApp(e.target.checked)}
+                                        />
+                                    }
+                                    label="Receber notificações no painel do site (sininho)"
+                                />
+                                <FormControlLabel
+                                    control={
+                                        <Switch
+                                            checked={receberPush}
+                                            onChange={(e) => setReceberPush(e.target.checked)}
+                                        />
+                                    }
+                                    label="Receber notificações Push no navegador / celular"
+                                />
+                            </Stack>
+
+                            <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                                Categorias de alerta
+                            </Typography>
+                            <Stack direction={{ xs: 'column', sm: 'row' }} flexWrap="wrap" gap={1} sx={{ mb: 2.5 }}>
+                                {[
+                                    { label: 'Aulas (criação/edição/exclusão)', tipos: ['aula_adicionada', 'aula_editada', 'aula_excluida'] },
+                                    { label: 'Propostas e Aprovações', tipos: ['aprovacao_proposta'] },
+                                    { label: 'Manutenção e Eventos', tipos: ['evento_manutencao'] },
+                                    { label: 'Avisos Gerais', tipos: ['aviso_normal', 'aviso_importante'] },
+                                ].map((grupo) => {
+                                    const ativo = !grupo.tipos.every((t) => tiposDesabilitados.includes(t));
+                                    return (
+                                        <FormControlLabel
+                                            key={grupo.label}
+                                            control={
+                                                <Switch
+                                                    size="small"
+                                                    checked={ativo}
+                                                    onChange={() => toggleGrupoTipos(grupo.tipos)}
+                                                />
+                                            }
+                                            label={grupo.label}
+                                        />
+                                    );
+                                })}
+                            </Stack>
 
                             <Grid container spacing={2}>
                                 <Grid item xs={12} sm={6}>
                                     <TextField
                                         label="Início do Horário Silencioso"
                                         type="time"
-                                        defaultValue="22:00"
+                                        value={silencioInicio}
+                                        onChange={(e) => setSilencioInicio(e.target.value)}
                                         fullWidth
                                         InputLabelProps={{ shrink: true }}
                                         inputProps={{ step: 300 }}
-                                        helperText="Ex: Notificações pausadas às 22:00"
+                                        helperText="Ex: Notificações Push pausadas às 22:00"
                                     />
                                 </Grid>
                                 <Grid item xs={12} sm={6}>
                                     <TextField
                                         label="Fim do Horário Silencioso"
                                         type="time"
-                                        defaultValue="07:00"
+                                        value={silencioFim}
+                                        onChange={(e) => setSilencioFim(e.target.value)}
                                         fullWidth
                                         InputLabelProps={{ shrink: true }}
                                         inputProps={{ step: 300 }}
-                                        helperText="Ex: Notificações retomadas às 07:00"
+                                        helperText="Ex: Notificações Push retomadas às 07:00"
                                     />
                                 </Grid>
                             </Grid>
+
+                            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
+                                <Button
+                                    variant="contained"
+                                    onClick={handleSalvarPreferencias}
+                                    disabled={salvandoPrefs}
+                                >
+                                    {salvandoPrefs ? 'Salvando...' : 'Salvar Preferências'}
+                                </Button>
+                            </Box>
                         </Card>
                     </Grid>
 

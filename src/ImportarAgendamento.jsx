@@ -25,7 +25,7 @@ import { useTheme, alpha } from '@mui/material/styles';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
 import isBetween from 'dayjs/plugin/isBetween';
-import * as XLSX from 'xlsx';
+import { lerPlanilhaComoMatrizes } from './utils/excelReader';
 import { supabase } from './supabaseConfig';
 import { LISTA_LABORATORIOS, TIPOS_LABORATORIO } from './constants/laboratorios';
 import { LISTA_CURSOS } from './constants/cursos';
@@ -144,13 +144,12 @@ async function extrairTextoDOCX(file) {
 }
 
 async function extrairTextoExcel(file) {
-    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', raw: false });
+    const abas = await lerPlanilhaComoMatrizes(file);
     const blocos = [];
-    wb.SheetNames.forEach(sheetName => {
-        const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '', raw: false });
-        const linhas = rows.map(row =>
-            row.map(c => String(c === null || c === undefined ? '' : c).trim()).filter(Boolean).join(' | ')
-        ).filter(Boolean);
+    abas.forEach(({ sheetName, rows }) => {
+        const linhas = rows
+            .map(row => row.map(c => String(c || '').trim()).filter(Boolean).join(' | '))
+            .filter(Boolean);
         if (linhas.length > 0) blocos.push(`[Planilha: ${sheetName}]\n${linhas.join('\n')}`);
     });
     return blocos.join('\n\n');

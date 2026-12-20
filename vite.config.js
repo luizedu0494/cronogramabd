@@ -32,7 +32,7 @@ export default defineConfig(({ command } ) => {
   if (command === 'build') {
     config.plugins.push(
       visualizer({
-        open: true, // Tenta abrir o relatório no navegador
+        open: false,
         filename: 'dist/stats.html', // Caminho explícito para o arquivo de saída
         gzipSize: true,
         brotliSize: true,
