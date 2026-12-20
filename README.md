@@ -43,7 +43,7 @@ Percebendo essa necessidade real, desenvolvi e apliquei o **CronoLab** diretamen
 - **Validação Automática contra Conflitos**: Bloqueio em tempo real de qualquer tentativa de agendamento duplicado para a mesma sala e horário, com exibição clara do motivo da ocupação.
 - **Gestão Dinâmica de Laboratórios e Professores**: Cadastro, edição, reativação e desativação segura com análise de impacto e remanejamento em transação única — sem editar código nem fazer deploy.
 - **Acessibilidade Multiplataforma**: Experiência detalhada no computador de bancada e compacta com *bottom sheet* no smartphone.
-- **Comunicação Ativa & Notificações**: Alertas automáticos no navegador, app mobile (Expo Push) e Telegram via triggers no banco com resumo de alterações (*antes → depois*).
+- **Comunicação Ativa & Notificações**: Alertas automáticos no navegador (Web Push VAPID), painel in-app (Realtime) e app mobile (Expo Push) via triggers e `pg_cron` no banco, com preferências por usuário, horário silencioso e resumo de alterações (*antes → depois*).
 - **Integração de Relatórios**: Exportação direta para Excel, PDF e calendários corporativos (Google Agenda, Outlook, Apple Calendar).
 
 ---
@@ -132,7 +132,8 @@ Percebendo essa necessidade real, desenvolvi e apliquei o **CronoLab** diretamen
 - **Cadastro de Professores (`professores`)**: Referência dedicada para os técnicos, com suporte a sugestões feitas por técnicos, aprovação pela coordenação, mesclagem de duplicados e ocultação automática para visitantes públicos.
 - **Ocupação Visível em Tempo Real (`laboratorio_ocupado`)**: Os seletores exibem apenas laboratórios ativos e mostram o motivo exato de ocupação (aula aprovada, proposta pendente, manutenção ou período bloqueado).
 - **Calendário Responsivo (PC Detalhado × Mobile Compacto)**: Cards de aulas e eventos exibem chips de laboratório/curso e detalhes no desktop, e visão compacta com sigla + *bottom sheet* no celular.
-- **Notificações Ampliadas**: Triggers no banco (`trg_notificar_aulas`, `trg_notificar_eventos`) com registro de *antes → depois*, chave anti-duplicidade (`dedupe_key`), preferências por usuário (`preferencias_notificacao`) e despacho para Web Push, Expo e Telegram.
+- **Notificações Ampliadas & Lembretes**: Triggers no banco (`trg_notificar_aulas`, `trg_notificar_eventos`) com registro de *antes → depois*, chave anti-duplicidade (`dedupe_key`), `tag` única anti-sobreposição no Web Push, deduplicação no desktop, limpeza automática de tokens inválidos (`404`/`410`/`DeviceNotRegistered`), lembretes automáticos ~1h antes das aulas via `pg_cron` e tela de preferências no Perfil (`receber_in_app`, `receber_push`, categorias e horário silencioso).
+- **CI Automatizado (GitHub Actions)**: Workflow em [.github/workflows/ci.yml](./.github/workflows/ci.yml) executando `npx vitest run` e `npm run build` em Node 22 a cada `push` ou `pull_request` para `main`.
 - **Command Palette (`Ctrl + K` / `Cmd + K`)** e **Assistente IA** integrado aos laboratórios e professores ativos do banco.
 - **Importação & Exportação**: Planilhas Excel (`.xlsx`), Word (`.docx`), PDF, Excel e iCal (`.ics`).
 
@@ -144,8 +145,8 @@ Percebendo essa necessidade real, desenvolvi e apliquei o **CronoLab** diretamen
 - **Backend & Banco de Dados**: [Supabase](https://supabase.com/) (PostgreSQL + Auth PKCE + RPCs/Triggers + Realtime + Edge Functions + RLS)
 - **IA & Análise Preditiva**: Groq API (Proxy Serverless autenticado em `/api/groq`), Brain.js
 - **Hospedagem & Serverless**: [Vercel](https://vercel.com/) (Vercel Functions + Rewrites SPA)
-- **Testes & Qualidade**: [Vitest](https://vitest.dev/), Testing Library
-- **Documentos & Dados**: ExcelJS, SheetJS (`xlsx`), jsPDF, Mammoth, Tesseract.js (OCR)
+- **Testes & Qualidade**: [Vitest](https://vitest.dev/), Testing Library, GitHub Actions (CI)
+- **Documentos & Dados**: ExcelJS, PapaParse, jsPDF, Mammoth, Tesseract.js (OCR)
 
 ---
 
@@ -153,7 +154,7 @@ Percebendo essa necessidade real, desenvolvi e apliquei o **CronoLab** diretamen
 
 O projeto conta com controles técnicos de segurança e artefatos de governança alinhados à **LGPD (Lei nº 13.709/2018)** e às resoluções da ANPD:
 
-- **Autenticação & Controle de Acesso (RLS)**: Sessão real via Supabase Auth (sem fallback local em `localStorage`) e políticas de menor privilégio em [20261218_harden_rls_policies.sql](./supabase/migrations/20261218_harden_rls_policies.sql) e [20261218_fix_is_coordenador_email.sql](./supabase/migrations/20261218_fix_is_coordenador_email.sql).
+- **Autenticação & Controle de Acesso (RLS)**: Sessão real via Supabase Auth (sem fallback local em `localStorage`) e políticas de menor privilégio com suporte a `current_user_uid()` e proteção de dados nominais para visitantes em [20261218100000_remediacao_seguranca_e_regras.sql](./supabase/migrations/20261218100000_remediacao_seguranca_e_regras.sql), [20261218110000_privacidade_anon_e_lote.sql](./supabase/migrations/20261218110000_privacidade_anon_e_lote.sql) e [20261218120000_notificacoes_preferencias_desacopladas.sql](./supabase/migrations/20261218120000_notificacoes_preferencias_desacopladas.sql).
 - **Proteção de Endpoints Serverless (`/api/*` e Edge Functions)**:
   - Proxy de IA ([api/groq.js](./api/groq.js)) exige sessão autenticada do Supabase (`Bearer` token), CORS restrito por origem (`ALLOWED_ORIGIN`) e chave `GROQ_API_KEY` isolada apenas no servidor (sem prefixo `VITE_`).
   - Webhooks ([api/telegram-webhook.js](./api/telegram-webhook.js), [api/send-notification.js](./api/send-notification.js) e [despachar-notificacao](./supabase/functions/despachar-notificacao/index.ts)) utilizam segredos obrigatórios com comparação em tempo constante e escape HTML.
