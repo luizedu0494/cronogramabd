@@ -6,13 +6,17 @@ async function isRateLimited(ip) {
 
   if (supabaseUrl && serviceKey) {
     try {
+      const rpcHeaders = {
+        'Content-Type': 'application/json',
+        apikey: serviceKey,
+      };
+      if (!serviceKey.startsWith('sb_secret_')) {
+        rpcHeaders.Authorization = `Bearer ${serviceKey}`;
+      }
+
       const resp = await fetch(`${supabaseUrl}/rest/v1/rpc/verificar_rate_limit_api`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: serviceKey,
-          Authorization: `Bearer ${serviceKey}`,
-        },
+        headers: rpcHeaders,
         body: JSON.stringify({
           p_chave: `groq:${String(ip).slice(0, 64)}`,
           p_max_req: 20,
