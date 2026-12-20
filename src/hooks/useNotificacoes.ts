@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../supabaseConfig';
 
 export interface NotificacaoItem {
@@ -17,22 +17,36 @@ export interface NotificacaoItem {
 
 export function useNotificacoes(uid?: string) {
   const [notificacoes, setNotificacoes] = useState<NotificacaoItem[]>([]);
+  const [receberInApp, setReceberInApp] = useState<boolean>(true);
+  const receberInAppRef = useRef<boolean>(true);
   const [carregando, setCarregando] = useState<boolean>(true);
 
   const carregarNotificacoes = useCallback(async () => {
     if (!uid) {
       setNotificacoes([]);
+      setReceberInApp(true);
       setCarregando(false);
       return;
     }
     setCarregando(true);
     try {
-      const { data, error } = await supabase
-        .from('notificacoes')
-        .select('*')
-        .eq('destinatario_uid', uid)
-        .order('criada_em', { ascending: false })
-        .limit(50);
+      const [{ data, error }, { data: pref }] = await Promise.all([
+        supabase
+          .from('notificacoes')
+          .select('*')
+          .eq('destinatario_uid', uid)
+          .order('criada_em', { ascending: false })
+          .limit(50),
+        supabase
+          .from('preferencias_notificacao')
+          .select('receber_in_app')
+          .eq('user_uid', uid)
+          .maybeSingle(),
+      ]);
+
+      const inApp = pref?.receber_in_app ?? true;
+      receberInAppRef.current = inApp;
+      setReceberInApp(inApp);
 
       if (!error && data) {
         setNotificacoes(data);
@@ -74,8 +88,8 @@ export function useNotificacoes(uid?: string) {
           const novaNotificacao = payload.new as NotificacaoItem;
           setNotificacoes(prev => [novaNotificacao, ...prev]);
 
-          // Disparar Notificação Local apenas se não houver assinatura Web Push ativa (evita duplicidade no desktop)
-          if ('Notification' in window && Notification.permission === 'granted') {
+          // Disparar Notificação Local apenas se in-app estiver ativo e não houver assinatura Web Push ativa
+          if (receberInAppRef.current && 'Notification' in window && Notification.permission === 'granted') {
             const dispararLocal = async () => {
               try {
                 if ('serviceWorker' in navigator && 'PushManager' in window) {
@@ -132,10 +146,11 @@ export function useNotificacoes(uid?: string) {
     }
   };
 
-  const naoLidas = notificacoes.filter(n => !n.lida).length;
+  const notificacoesVisiveis = receberInApp ? notificacoes : [];
+  const naoLidas = notificacoesVisiveis.filter(n => !n.lida).length;
 
   return {
-    notificacoes,
+    notificacoes: notificacoesVisiveis,
     naoLidas,
     carregando,
     marcarLida,

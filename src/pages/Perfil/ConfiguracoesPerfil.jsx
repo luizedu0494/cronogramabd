@@ -27,8 +27,8 @@ function ConfiguracoesPerfil() {
 
     const [receberInApp, setReceberInApp] = useState(true);
     const [receberPush, setReceberPush] = useState(true);
-    const [silencioInicio, setSilencioInicio] = useState('22:00');
-    const [silencioFim, setSilencioFim] = useState('07:00');
+    const [silencioInicio, setSilencioInicio] = useState('');
+    const [silencioFim, setSilencioFim] = useState('');
     const [tiposDesabilitados, setTiposDesabilitados] = useState([]);
     const [salvandoPrefs, setSalvandoPrefs] = useState(false);
 

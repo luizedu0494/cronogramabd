@@ -61,16 +61,18 @@ self.addEventListener('notificationclick', (event) => {
   };
 
   const url = data.url || rotas[action] || '/';
+  const hashUrl = url.startsWith('/#') || url.startsWith('http') ? url : `/#${url.startsWith('/') ? url : `/${url}`}`;
+
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clientList) => {
       for (const client of clientList) {
         if (client.url.startsWith(self.location.origin) && 'focus' in client) {
-          client.focus();
+          await client.focus();
           client.postMessage({ tipo: 'navegar', rota: url });
           return;
         }
       }
-      if (clients.openWindow) return clients.openWindow(url);
+      if (clients.openWindow) return clients.openWindow(hashUrl);
     })
   );
 });

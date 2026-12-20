@@ -8,6 +8,7 @@ interface NotificationRecord {
   tipo: string;
   titulo: string;
   corpo: string;
+  prioridade?: string;
   aula_id?: string;
   evento_id?: string;
   aviso_id?: string;
@@ -56,27 +57,33 @@ serve(async (req: Request) => {
 
     const uid = notificacao.destinatario_uid;
 
-    // Buscar tokens e preferências do usuário em paralelo (Web VAPID, Mobile Expo, Telegram)
-    const [{ data: webSubs }, { data: mobileTokens }, { data: userRow }, { data: prefRow }] = await Promise.all([
+    // Buscar tokens e preferências do usuário em paralelo (Web VAPID e Mobile Expo)
+    const [{ data: webSubs }, { data: mobileTokens }, { data: prefRow }] = await Promise.all([
       supabase.from('push_subscriptions').select('endpoint, p256dh, auth').eq('user_uid', uid).eq('ativo', true),
       supabase.from('push_tokens_mobile').select('expo_token').eq('user_uid', uid).eq('ativo', true),
-      supabase.from('users').select('telegram_chat_id').eq('uid', uid).maybeSingle(),
       supabase
         .from('preferencias_notificacao')
-        .select('receber_push, receber_telegram, silencio_inicio, silencio_fim')
+        .select('receber_push, silencio_inicio, silencio_fim')
         .eq('user_uid', uid)
         .maybeSingle(),
     ]);
 
-    const ehUrgente = notificacao.tipo === 'aviso_urgente';
-    const emSilencio = !ehUrgente && estaEmHorarioSilencio(prefRow?.silencio_inicio, prefRow?.silencio_fim);
+    const ehUrgente =
+      notificacao.tipo === 'aviso_urgente' ||
+      notificacao.tipo === 'laboratorio_desativado' ||
+      notificacao.prioridade === 'urgente';
+    const ehCritico =
+      ehUrgente ||
+      notificacao.tipo === 'lembrete_aula' ||
+      notificacao.prioridade === 'alta';
+    const emSilencio = !ehCritico && estaEmHorarioSilencio(prefRow?.silencio_inicio, prefRow?.silencio_fim);
     const podePush = (prefRow?.receber_push ?? true) && !emSilencio;
-    const podeTelegram = (prefRow?.receber_telegram ?? true) && !emSilencio;
 
     const pushData = {
       id: notificacao.id,
       tag: `notif-${notificacao.id}`,
       tipo: notificacao.tipo,
+      prioridade: notificacao.prioridade ?? 'normal',
       urgente: ehUrgente,
       url: resolverUrlNotificacao(notificacao),
       aulaId: notificacao.aula_id || null,
@@ -163,25 +170,6 @@ serve(async (req: Request) => {
       );
     }
 
-    // 3. Telegram (se usuário vinculou chat_id e preferências permitem)
-    const telegramBotToken = Deno.env.get('TELEGRAM_BOT_TOKEN');
-    if (podeTelegram && telegramBotToken && userRow?.telegram_chat_id) {
-      const escapeHtml = (t: string) =>
-        String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const tgText = `<b>${escapeHtml(notificacao.titulo)}</b>\n${escapeHtml(notificacao.corpo)}`;
-      envios.push(
-        fetch(`https://api.telegram.org/bot${telegramBotToken}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: userRow.telegram_chat_id,
-            text: tgText,
-            parse_mode: 'HTML',
-          }),
-        }).catch((err: any) => console.error('Erro Telegram Push:', err))
-      );
-    }
-
     await Promise.allSettled(envios);
 
     return new Response(JSON.stringify({ success: true, count: envios.length }), {
@@ -218,7 +206,7 @@ function estaEmHorarioSilencio(inicio?: string | null, fim?: string | null): boo
   const agora = new Date();
   const maceioStr = agora.toLocaleTimeString('pt-BR', {
     timeZone: 'America/Maceio',
-    hour12: false,
+    hourCycle: 'h23',
     hour: '2-digit',
     minute: '2-digit',
   });

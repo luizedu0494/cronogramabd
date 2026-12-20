@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
-import { HashRouter as Router, Routes, Route, Link, Navigate, Outlet } from 'react-router-dom';
+import { HashRouter as Router, Routes, Route, Link, Navigate, Outlet, useNavigate } from 'react-router-dom';
 import { supabase } from './supabaseConfig';
 import { userService } from './services/userService';
 import getAppTheme from './theme';
@@ -76,6 +76,20 @@ const DashboardKPI = lazyWithRetry(() => import('./pages/Dashboard/DashboardKPI'
 
 
 const LoadingFallback = () => (<Box display="flex" justifyContent="center" alignItems="center" height="80vh"><CircularProgress /></Box>);
+const ServiceWorkerNavigationListener = () => {
+    const navigate = useNavigate();
+    useEffect(() => {
+        if (!('serviceWorker' in navigator)) return undefined;
+        const handleMessage = (event) => {
+            if (event.data?.tipo === 'navegar' && typeof event.data.rota === 'string') {
+                navigate(event.data.rota);
+            }
+        };
+        navigator.serviceWorker.addEventListener('message', handleMessage);
+        return () => navigator.serviceWorker.removeEventListener('message', handleMessage);
+    }, [navigate]);
+    return null;
+};
 const MainLayout = () => (<Container maxWidth="xl" sx={{ mt: { xs: 1.5, sm: 4 }, mb: { xs: 8, sm: 4 }, px: { xs: 1.5, sm: 3 } }}><Outlet /></Container>);
 const LoginScreen = ({ emailInput, setEmailInput, passwordInput, setPasswordInput, handleDirectLogin, handleGoogleLogin, handleForgotPassword, handlePublicGuestAccess, isLoggingIn, isRegistering, setIsRegistering, nameInput, setNameInput }) => {
     const [showPassword, setShowPassword] = useState(false);
@@ -1183,6 +1197,7 @@ function App() {
                     </Suspense>
                     <Snackbar open={openSnackbar} autoHideDuration={6000} onClose={handleCloseSnackbar}><Alert onClose={handleCloseSnackbar} severity={snackbarSeverity}>{snackbarMessage}</Alert></Snackbar>
                     <PromptInstalacaoPWA />
+                    <ServiceWorkerNavigationListener />
                 </LocalizationProvider>
             </Router>
         </ThemeProvider>
