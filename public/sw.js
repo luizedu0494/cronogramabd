@@ -1,11 +1,48 @@
-// Service Worker Puro (W3C Web Push API Nativa com VAPID - sem SDK Firebase)
+// Service Worker PWA (Offline App Shell + W3C Web Push API Nativa com VAPID)
+const CACHE = 'cronolab-shell-v1';
+const SHELL = ['/', '/index.html', '/manifest.json', '/logo192.png'];
 
 self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).catch(() => undefined)
+  );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return; // Nunca cachear Supabase/Groq
+  if (url.pathname.startsWith('/api/')) return;
+
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req).catch(() => caches.match('/index.html'))
+    );
+    return;
+  }
+
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copia = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copia));
+        }
+        return res;
+      }))
+    );
+  }
 });
 
 self.addEventListener('push', (event) => {
@@ -22,8 +59,8 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body,
-    icon: '/icons/icon-192x192.png',
-    badge: '/icons/badge-72x72.png',
+    icon: '/logo192.png',
+    badge: '/logo192.png',
     tag: data.tag || (data.id ? `notif-${data.id}` : 'cronolab-geral'),
     requireInteraction: data.urgente === true,
     data,

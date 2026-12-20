@@ -132,3 +132,22 @@ a:focus-visible,
   outline-offset: 2px;
 }
 
+/* Impressão limpa do cronograma */
+@media print {
+  header,
+  nav,
+  .MuiAppBar-root,
+  .MuiDrawer-root,
+  .MuiBottomNavigation-root,
+  .no-print {
+    display: none !important;
+  }
+
+  body,
+  .MuiPaper-root {
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+  }
+}
+

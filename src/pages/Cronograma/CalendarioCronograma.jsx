@@ -15,7 +15,7 @@ import {
     CheckBox as CheckBoxIcon, CheckBoxOutlineBlank as CheckBoxOutlineBlankIcon,
     Close as CloseIcon, Block as BlockIcon, Search as SearchIcon, 
     Today as TodayIcon, ViewWeek as ViewWeekIcon, ExpandMore as ExpandMoreIcon,
-    Schedule as ScheduleIcon, School as SchoolIcon
+    Schedule as ScheduleIcon, School as SchoolIcon, Share as ShareIcon
 } from '@mui/icons-material';
 import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
@@ -24,6 +24,8 @@ import 'dayjs/locale/pt-br';
 import isBetween from 'dayjs/plugin/isBetween';
 
 import { useLaboratorios } from '../../hooks/useLaboratorios';
+import useAtalhos from '../../hooks/useAtalhos';
+import { compartilharAulaWhatsApp } from '../../utils/compartilharWhatsApp';
 import { supabase } from '../../supabaseConfig';
 
 import ProporAulaForm from '../../ProporAulaForm';
@@ -381,6 +383,15 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
                         </Box>
                     )}
 
+                    <Button
+                        fullWidth
+                        variant="outlined"
+                        startIcon={<ShareIcon />}
+                        onClick={() => compartilharAulaWhatsApp(aula)}
+                    >
+                        Compartilhar no WhatsApp
+                    </Button>
+
                     {isCoordenador && (
                         <>
                             <Divider />
@@ -436,14 +447,23 @@ const DayColumn = ({ day, viewMode, aulasFiltradas, eventosFiltrados, periodosBl
                     bgcolor: isBlocked 
                         ? (theme.palette.mode === 'dark' ? 'rgba(211, 47, 47, 0.1)' : 'rgba(244, 67, 54, 0.05)') 
                         : (isToday ? (theme.palette.mode === 'dark' ? 'rgba(25, 118, 210, 0.1)' : 'rgba(25, 118, 210, 0.04)') : 'background.paper'),
-                    borderTop: isToday ? '4px solid #1976d2' : 'none',
+                    borderTop: isToday ? '4px solid' : 'none',
+                    borderTopColor: isToday ? 'primary.main' : 'transparent',
                     borderRadius: 2,
                     position: 'relative'
                 }}
             >
                 <Tooltip title={viewMode === 'week' ? "Clique para ampliar este dia" : ""}>
                     <Box 
+                        role={viewMode === 'week' ? 'button' : undefined}
+                        tabIndex={viewMode === 'week' ? 0 : undefined}
                         onClick={() => handleDayClick(day)}
+                        onKeyDown={(e) => {
+                            if (viewMode === 'week' && (e.key === 'Enter' || e.key === ' ')) {
+                                e.preventDefault();
+                                handleDayClick(day);
+                            }
+                        }}
                         sx={{ 
                             cursor: viewMode === 'week' ? 'pointer' : 'default',
                             p: 1, mb: 1, borderRadius: 1,
@@ -458,7 +478,7 @@ const DayColumn = ({ day, viewMode, aulasFiltradas, eventosFiltrados, periodosBl
                         </Typography>
                         {!isDayMode && totalItens > 0 && (
                             <Typography variant="caption" display="block" align="center"
-                                sx={{ color: 'text.disabled', fontSize: '0.65rem', mt: 0.2 }}>
+                                sx={{ color: 'text.secondary', fontSize: '0.75rem', mt: 0.2 }}>
                                 {totalItens} aula{totalItens !== 1 ? 's' : ''}
                             </Typography>
                         )}
@@ -788,6 +808,15 @@ function CalendarioCronograma({ userInfo }) {
     const handleBackToWeek = () => {
         setViewMode('week');
     };
+
+    useAtalhos({
+        t: handleToday,
+        arrowleft: handlePrev,
+        arrowright: handleNext,
+        d: () => setViewMode('day'),
+        s: () => setViewMode('week'),
+        n: () => { if (!isPublicViewer) setIsAddModalOpen(true); },
+    });
 
     const handleBulkDelete = async () => {
         setActionLoading(true);

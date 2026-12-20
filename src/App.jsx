@@ -1095,7 +1095,7 @@ function App() {
                             onClose={() => setDrawerNotificacoesAberto(false)}
                         />
                     )}
-                    <CommandPalette />
+                    <CommandPalette role={role} />
                     <Suspense fallback={<LoadingFallback />}>
                         <Routes>
                              {!user ? (

@@ -176,7 +176,7 @@ function ConfiguracoesPerfil() {
                     try {
                         new Notification('🔔 CronoLab Notificações Ativas', {
                             body: 'Você receberá alertas instantâneos diretamente no seu computador ou dispositivo!',
-                            icon: '/icons/icon-192x192.png'
+                            icon: '/logo192.png'
                         });
                     } catch (e) { }
                 } else if (resultado.permissaoConcedida) {

@@ -99,7 +99,7 @@ export function useNotificacoes(uid?: string) {
                 }
                 new Notification(novaNotificacao.titulo || 'Nova Notificação - CronoLab', {
                   body: novaNotificacao.corpo || '',
-                  icon: '/icons/icon-192x192.png',
+                  icon: '/logo192.png',
                   tag: `notif-${novaNotificacao.id}`,
                 });
               } catch (e) {

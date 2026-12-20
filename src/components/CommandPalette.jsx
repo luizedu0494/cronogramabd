@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Dialog, DialogContent, TextField, List, ListItem, ListItemButton,
-  ListItemIcon, ListItemText, Typography, Box, InputAdornment, Chip, Paper
+  ListItemIcon, ListItemText, Typography, Box, InputAdornment, Chip
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
@@ -10,12 +10,14 @@ import EventNoteIcon from '@mui/icons-material/EventNote';
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import { useNavigate } from 'react-router-dom';
-import { LISTA_LABORATORIOS } from '../constants/laboratorios';
+import { useLaboratorios } from '../hooks/useLaboratorios';
 
-export default function CommandPalette() {
+export default function CommandPalette({ role = 'visualizador' }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [ativo, setAtivo] = useState(0);
   const navigate = useNavigate();
+  const { ativos: labsAtivos } = useLaboratorios();
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -24,36 +26,71 @@ export default function CommandPalette() {
         setOpen((prev) => !prev);
       }
     };
+    const handleOpenEvent = () => setOpen(true);
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('cronolab:open-command-palette', handleOpenEvent);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('cronolab:open-command-palette', handleOpenEvent);
+    };
   }, []);
 
-  const paginas = [
-    { title: 'Cronograma Semanal', path: '/cronograma', icon: <CalendarMonthIcon color="primary" /> },
-    { title: 'Consulta de Disponibilidade', path: '/disponibilidade', icon: <ScienceIcon color="secondary" /> },
-    { title: 'Gerenciar Aulas', path: '/gerenciar-aulas', icon: <EventNoteIcon color="action" /> },
-    { title: 'Gerenciar Eventos / Manutenção', path: '/gerenciar-eventos', icon: <EventNoteIcon color="action" /> },
-    { title: 'Propor Nova Aula', path: '/propor-aula', icon: <AddCircleOutlineIcon color="success" /> },
-    { title: 'Ajuda & FAQ', path: '/ajuda', icon: <HelpOutlineIcon color="info" /> },
-  ];
+  const todosItens = useMemo(() => {
+    const ehEquipe = role === 'tecnico' || role === 'coordenador';
+    const ehCoord = role === 'coordenador';
 
-  const laboratorios = LISTA_LABORATORIOS.map((lab) => ({
-    title: `Laboratório: ${lab.name}`,
-    path: `/disponibilidade?lab=${encodeURIComponent(lab.name)}`,
-    icon: <ScienceIcon color="primary" />,
-    tipo: lab.tipo
-  }));
+    const paginas = [
+      { title: 'Calendário do Cronograma', path: '/calendario', icon: <CalendarMonthIcon color="primary" /> },
+      { title: 'Consulta de Disponibilidade', path: '/consulta-disponibilidade', icon: <ScienceIcon color="secondary" /> },
+      ...(ehEquipe ? [
+        { title: 'Propor Nova Aula', path: '/propor-aula', icon: <AddCircleOutlineIcon color="success" /> },
+        { title: 'Propor Evento / Manutenção', path: '/propor-evento', icon: <EventNoteIcon color="action" /> },
+      ] : []),
+      ...(ehCoord ? [
+        { title: 'Gerenciar Aprovações', path: '/gerenciar-aprovacoes', icon: <EventNoteIcon color="warning" /> },
+        { title: 'Gerenciar Eventos / Manutenção', path: '/gerenciar-eventos-avancado', icon: <EventNoteIcon color="action" /> },
+      ] : []),
+      { title: 'Ajuda & FAQ', path: '/ajuda', icon: <HelpOutlineIcon color="info" /> },
+    ];
 
-  const todosItens = [...paginas, ...laboratorios];
+    const laboratorios = (labsAtivos || []).map((lab) => ({
+      title: `Laboratório: ${lab.name}`,
+      path: `/consulta-disponibilidade?lab=${encodeURIComponent(lab.name)}`,
+      icon: <ScienceIcon color="primary" />,
+      tipo: lab.tipo,
+    }));
 
-  const itensFiltrados = query.trim()
-    ? todosItens.filter((item) => item.title.toLowerCase().includes(query.toLowerCase()))
-    : todosItens.slice(0, 8);
+    return [...paginas, ...laboratorios];
+  }, [role, labsAtivos]);
+
+  const itensFiltrados = useMemo(() => {
+    if (!query.trim()) return todosItens.slice(0, 8);
+    const q = query.toLowerCase();
+    return todosItens.filter((item) => item.title.toLowerCase().includes(q));
+  }, [query, todosItens]);
+
+  useEffect(() => {
+    setAtivo(0);
+  }, [query, open]);
 
   const handleSelect = (path) => {
     setOpen(false);
     setQuery('');
     navigate(path);
+  };
+
+  const handleInputKeyDown = (e) => {
+    if (itensFiltrados.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setAtivo((i) => Math.min(i + 1, itensFiltrados.length - 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setAtivo((i) => Math.max(i - 1, 0));
+    } else if (e.key === 'Enter' && itensFiltrados[ativo]) {
+      e.preventDefault();
+      handleSelect(itensFiltrados[ativo].path);
+    }
   };
 
   return (
@@ -76,16 +113,17 @@ export default function CommandPalette() {
           <Typography variant="caption" color="text.secondary" fontWeight={600}>
             Comandos & Navegação Rápida
           </Typography>
-          <Chip label="ESC para fechar" size="small" variant="outlined" sx={{ fontSize: '0.7rem' }} />
+          <Chip label="↑↓ Enter • ESC" size="small" variant="outlined" sx={{ fontSize: '0.7rem' }} />
         </Box>
         <TextField
           autoFocus
           fullWidth
           variant="outlined"
           size="small"
-          placeholder="Digite para buscar página, laboratório ou ação... (⌘K / Ctrl+K)"
+          placeholder="Digite para buscar página ou laboratório... (⌘K / Ctrl+K)"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={handleInputKeyDown}
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">
@@ -102,8 +140,9 @@ export default function CommandPalette() {
             </Typography>
           ) : (
             itensFiltrados.map((item, idx) => (
-              <ListItem key={idx} disablePadding>
+              <ListItem key={item.path + idx} disablePadding>
                 <ListItemButton
+                  selected={idx === ativo}
                   onClick={() => handleSelect(item.path)}
                   sx={{ borderRadius: 1.5, mb: 0.5 }}
                 >

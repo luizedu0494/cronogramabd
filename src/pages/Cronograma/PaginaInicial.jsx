@@ -31,6 +31,7 @@ import calendarioAcademico from '../../assets/images/destaque-calendario.jpeg';
 import UltimasAulasCard from '../../components/UltimasAulasCard';
 import UltimasEdicoesCard from '../../components/UltimasEdicoesCard';
 import UltimasExclusoesCard from '../../components/UltimasExclusoesCard';
+import ProximaAulaCard from '../../components/ProximaAulaCard';
 import AssistenteIA from '../IA/AssistenteIA'; 
 import UploadImagem from '../../componentes/comuns/UploadImagem'; 
 
@@ -654,6 +655,9 @@ const PaginaInicial = ({ userInfo }) => {
                     </Grid>
                 )}
             </Grid>
+
+            {/* Próxima aula com contagem regressiva */}
+            <ProximaAulaCard aulasHoje={aulasOficiaisHoje} />
 
             {/* 3. PAINEL DO DIA — só técnico (painel duplo igual ao GIF) */}
             {userInfo?.role === 'tecnico' && (
