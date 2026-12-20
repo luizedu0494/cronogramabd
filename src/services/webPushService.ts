@@ -11,7 +11,7 @@ function urlBase64ToUint8Array(base64String: string) {
   return outputArray;
 }
 
-export async function registrarWebPush(userUid: string): Promise<{ sucesso: boolean; mensagem?: string }> {
+export async function registrarWebPush(userUid: string): Promise<{ sucesso: boolean; mensagem?: string; permissaoConcedida?: boolean }> {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     console.warn('Web Push não é suportado neste navegador.');
     return { sucesso: false, mensagem: 'Web Push não é suportado neste navegador/dispositivo.' };
@@ -63,16 +63,23 @@ export async function registrarWebPush(userUid: string): Promise<{ sucesso: bool
       { onConflict: 'endpoint' }
     );
 
-    return { sucesso: true };
+    return { sucesso: true, permissaoConcedida: true };
   } catch (err: any) {
+    const permissaoConcedida = typeof Notification !== 'undefined' && Notification.permission === 'granted';
     if (err?.name === 'AbortError' || err?.message?.includes('push service error')) {
-      return { 
-        sucesso: false, 
-        mensagem: 'O serviço de Push do navegador falhou temporariamente (Push Service Error).' 
+      return {
+        sucesso: false,
+        permissaoConcedida,
+        mensagem:
+          'Push em segundo plano bloqueado. Desative bloqueadores de anúncios (AdBlock/uBlock), evite aba anônima e, no Brave, ative "Serviços do Google para mensagens push" em Privacidade.',
       };
     }
     console.error('Erro ao registrar Web Push:', err);
-    return { sucesso: false, mensagem: err?.message || 'Erro inesperado ao registrar Notificações Push.' };
+    return {
+      sucesso: false,
+      permissaoConcedida,
+      mensagem: err?.message || 'Erro inesperado ao registrar Notificações Push.',
+    };
   }
 }
 

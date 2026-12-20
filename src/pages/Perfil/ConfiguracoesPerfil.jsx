@@ -23,6 +23,7 @@ function ConfiguracoesPerfil() {
 
     const [pushAtivo, setPushAtivo] = useState(false);
     const [pushLoading, setPushLoading] = useState(false);
+    const [pushAvisoBloqueio, setPushAvisoBloqueio] = useState('');
 
     const [receberInApp, setReceberInApp] = useState(true);
     const [receberPush, setReceberPush] = useState(true);
@@ -147,6 +148,7 @@ function ConfiguracoesPerfil() {
                     await revogarWebPush(userProfile.uid);
                 }
                 setPushAtivo(false);
+                setPushAvisoBloqueio('');
                 setSnackbarMessage('Notificações Push do navegador desativadas.');
                 setSnackbarSeverity('info');
             } else {
@@ -167,6 +169,7 @@ function ConfiguracoesPerfil() {
                 const resultado = await registrarWebPush(userProfile.uid);
                 if (resultado.sucesso) {
                     setPushAtivo(true);
+                    setPushAvisoBloqueio('');
                     setSnackbarMessage('✅ Notificações Push ativadas e registradas neste navegador!');
                     setSnackbarSeverity('success');
 
@@ -176,7 +179,16 @@ function ConfiguracoesPerfil() {
                             icon: '/icons/icon-192x192.png'
                         });
                     } catch (e) { }
+                } else if (resultado.permissaoConcedida) {
+                    setPushAtivo(true);
+                    setPushAvisoBloqueio(
+                        resultado.mensagem ||
+                        'Push em segundo plano indisponível. Desative bloqueadores de anúncios (AdBlock/uBlock), evite aba anônima e, no Brave, ative os serviços do Google para push.'
+                    );
+                    setSnackbarMessage('Notificações com o site aberto ativadas! Veja o aviso sobre bloqueadores para Push em segundo plano.');
+                    setSnackbarSeverity('warning');
                 } else {
+                    setPushAvisoBloqueio(resultado.mensagem || '');
                     setSnackbarMessage(resultado.mensagem || 'Permissão de notificação negada no navegador.');
                     setSnackbarSeverity('warning');
                 }
@@ -270,11 +282,22 @@ function ConfiguracoesPerfil() {
                         <Typography variant="h6" sx={{ mt: 2, mb: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
                             <NotificationsIcon color="action" /> Notificações do Navegador / Área de Trabalho
                         </Typography>
-                        <Alert severity={pushAtivo ? "success" : "info"} sx={{ mb: 2 }}>
-                            {pushAtivo
-                                ? "✅ Notificações nativas do navegador estão ativas. Você receberá alertas em tempo real."
-                                : "Ative as notificações para receber alertas em tempo real sobre propostas, aprovações e trocas diretamente na sua área de trabalho."
-                            }
+                        <Alert severity={pushAvisoBloqueio ? "warning" : (pushAtivo ? "success" : "info")} sx={{ mb: 2 }}>
+                            {pushAvisoBloqueio ? (
+                                <>
+                                    <strong>Alertas com o site aberto estão ativos</strong>, mas o Push em segundo plano falhou.
+                                    <br />
+                                    {pushAvisoBloqueio}
+                                </>
+                            ) : pushAtivo ? (
+                                "✅ Notificações Push estão ativas neste navegador. Você receberá alertas em tempo real."
+                            ) : (
+                                <>
+                                    Ative as notificações para receber alertas em tempo real sobre propostas, aprovações e trocas.
+                                    <br />
+                                    <strong>Dica:</strong> se ocorrer erro ao ativar, desative bloqueadores de anúncios (AdBlock/uBlock), evite aba anônima e, no Brave, ative <em>Serviços do Google para mensagens push</em> em Privacidade.
+                                </>
+                            )}
                         </Alert>
                         <Button
                             variant={pushAtivo ? "outlined" : "contained"}
