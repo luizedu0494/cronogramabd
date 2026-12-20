@@ -98,6 +98,16 @@ serve(async (req: Request) => {
     });
 
     const envios: Promise<any>[] = [];
+    const entregasLog: Array<Record<string, any>> = [];
+
+    if (emSilencio && (prefRow?.receber_push ?? true)) {
+      entregasLog.push({
+        notificacao_id: notificacao.id,
+        canal: 'web_push',
+        destino: uid,
+        status: 'silenciado',
+      });
+    }
 
     // 1. Web Push VAPID
     const vapidSubject = Deno.env.get('VAPID_SUBJECT');
@@ -113,14 +123,40 @@ serve(async (req: Request) => {
               { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
               pushPayload
             )
+            .then(() => {
+              entregasLog.push({
+                notificacao_id: notificacao.id,
+                canal: 'web_push',
+                destino: sub.endpoint.slice(0, 180),
+                status: 'enviado',
+                http_status: 201,
+              });
+            })
             .catch(async (err: any) => {
-              if (err?.statusCode === 404 || err?.statusCode === 410) {
+              const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : null;
+              if (statusCode === 404 || statusCode === 410) {
+                entregasLog.push({
+                  notificacao_id: notificacao.id,
+                  canal: 'web_push',
+                  destino: sub.endpoint.slice(0, 180),
+                  status: 'token_invalido',
+                  http_status: statusCode,
+                  erro: err?.message?.slice(0, 300) || 'Subscription expirada',
+                });
                 await supabase
                   .from('push_subscriptions')
                   .update({ ativo: false, atualizado_em: new Date().toISOString() })
                   .eq('endpoint', sub.endpoint);
                 return;
               }
+              entregasLog.push({
+                notificacao_id: notificacao.id,
+                canal: 'web_push',
+                destino: sub.endpoint.slice(0, 180),
+                status: 'falha',
+                http_status: statusCode,
+                erro: err?.message?.slice(0, 300) || 'Erro Web Push',
+              });
               console.error('Erro ao enviar Web Push:', err);
             })
         );
@@ -151,13 +187,32 @@ serve(async (req: Request) => {
           .then(async (res) => {
             const result = await res.json();
             const tickets = Array.isArray(result?.data) ? result.data : [];
-            const tokensMortos = tickets
-              .map((ticket: any, idx: number) =>
-                ticket?.status === 'error' && ticket?.details?.error === 'DeviceNotRegistered'
-                  ? mobileTokens[idx]?.expo_token
-                  : null
-              )
-              .filter(Boolean);
+            const tokensMortos: string[] = [];
+
+            tickets.forEach((ticket: any, idx: number) => {
+              const token = mobileTokens[idx]?.expo_token;
+              if (ticket?.status === 'ok') {
+                entregasLog.push({
+                  notificacao_id: notificacao.id,
+                  canal: 'expo_push',
+                  destino: token,
+                  status: 'enviado',
+                  http_status: res.status,
+                });
+              } else {
+                const isDead = ticket?.details?.error === 'DeviceNotRegistered';
+                if (isDead && token) tokensMortos.push(token);
+                entregasLog.push({
+                  notificacao_id: notificacao.id,
+                  canal: 'expo_push',
+                  destino: token,
+                  status: isDead ? 'token_invalido' : 'falha',
+                  http_status: res.status,
+                  erro: ticket?.message || ticket?.details?.error || 'Erro Expo Push',
+                });
+              }
+            });
+
             if (tokensMortos.length > 0) {
               await supabase
                 .from('push_tokens_mobile')
@@ -166,11 +221,27 @@ serve(async (req: Request) => {
             }
             return result;
           })
-          .catch((err: any) => console.error('Erro Expo Push:', err))
+          .catch((err: any) => {
+            entregasLog.push({
+              notificacao_id: notificacao.id,
+              canal: 'expo_push',
+              destino: uid,
+              status: 'falha',
+              erro: err?.message?.slice(0, 300) || 'Erro de rede Expo',
+            });
+            console.error('Erro Expo Push:', err);
+          })
       );
     }
 
     await Promise.allSettled(envios);
+
+    if (entregasLog.length > 0) {
+      await supabase.from('entregas_notificacao').insert(entregasLog).then(
+        () => undefined,
+        (err: any) => console.warn('Falha ao gravar entregas_notificacao:', err)
+      );
+    }
 
     return new Response(JSON.stringify({ success: true, count: envios.length }), {
       status: 200,

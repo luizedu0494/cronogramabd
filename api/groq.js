@@ -1,6 +1,33 @@
 const requestCounts = new Map();
 
-function isRateLimited(ip) {
+async function isRateLimited(ip) {
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (supabaseUrl && serviceKey) {
+    try {
+      const resp = await fetch(`${supabaseUrl}/rest/v1/rpc/verificar_rate_limit_api`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+        },
+        body: JSON.stringify({
+          p_chave: `groq:${String(ip).slice(0, 64)}`,
+          p_max_req: 20,
+          p_janela_segundos: 60,
+        }),
+      });
+      if (resp.ok) {
+        const permitido = await resp.json();
+        return permitido === false;
+      }
+    } catch {
+      // Fallback em memória caso a RPC ainda não esteja aplicada
+    }
+  }
+
   const now = Date.now();
   const windowMs = 60 * 1000;
   const maxRequests = 20;
@@ -80,7 +107,7 @@ export default async function handler(req, res) {
   }
 
   const clientIp = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown';
-  if (isRateLimited(clientIp)) {
+  if (await isRateLimited(clientIp)) {
     return res.status(429).json({ error: 'Limite de requisições excedido. Por favor, aguarde um minuto.' });
   }
 
