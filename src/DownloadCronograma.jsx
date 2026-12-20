@@ -932,6 +932,32 @@ function DownloadCronograma() {
                             </Tooltip>
                         </Grid>
 
+                        <Grid item xs={12}>
+                            <Button
+                                fullWidth
+                                variant="outlined"
+                                color="primary"
+                                startIcon={<EventIcon />}
+                                onClick={() => {
+                                    const base = import.meta.env.VITE_SUPABASE_URL || '';
+                                    if (!base) return;
+                                    const host = base.replace(/^https?:\/\//, '').replace(/\/$/, '');
+                                    const params = new URLSearchParams();
+                                    if (cursos.length === 1) params.set('curso', cursos[0]);
+                                    const qs = params.toString();
+                                    const webcalUrl = `webcal://${host}/functions/v1/calendario-ics${qs ? `?${qs}` : ''}`;
+                                    navigator.clipboard?.writeText(webcalUrl).catch(() => {});
+                                    setFeedback({
+                                        open: true,
+                                        message: `Link de assinatura copiado! Cole no Google Agenda / Outlook: ${webcalUrl}`,
+                                        severity: 'info',
+                                    });
+                                }}
+                            >
+                                Assinar Calendário Automático (webcal://)
+                            </Button>
+                        </Grid>
+
                         <Grid item xs={12} sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1 }}>
                             <Button
                                 variant="outlined"

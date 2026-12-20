@@ -105,6 +105,12 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
 
     const tipoRevisaoLabel = aula.tipoRevisaoLabel || 'Revisão';
 
+    const agora = dayjs();
+    const inicioAula = aula.start ? dayjs(aula.start) : null;
+    const fimAula = aula.end ? dayjs(aula.end) : (inicioAula ? inicioAula.add(2, 'hour') : null);
+    const emAndamento = Boolean(inicioAula && fimAula && agora.isAfter(inicioAula) && agora.isBefore(fimAula));
+    const encerradaHoje = Boolean(inicioAula && fimAula && inicioAula.isSame(agora, 'day') && agora.isAfter(fimAula));
+
     return (
         <>
             <Paper
@@ -114,7 +120,8 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
                     borderLeft: `4px solid ${corBorda}`,
                     transition: 'all 0.2s',
                     transform: isSelected ? 'scale(0.98)' : 'scale(1)',
-                    opacity: aula.status === 'pendente' ? 0.82 : 1,
+                    opacity: aula.status === 'pendente' ? 0.82 : encerradaHoje ? 0.72 : 1,
+                    boxShadow: emAndamento ? `0 0 0 2px ${theme.palette.success.main}` : undefined,
                     border: aula.status === 'pendente'
                         ? '2px dashed #ed6c02'
                         : isSelected
@@ -1484,7 +1491,26 @@ function CalendarioCronograma({ userInfo }) {
                         || filtros.turno.length > 0 || !!filtros.assunto
                         || (filtros.tipoConteudo && filtros.tipoConteudo !== 'todos');
                     return (
-                        <Grid container spacing={1.5}>
+                        <Grid
+                            container
+                            spacing={1.5}
+                            onTouchStart={(e) => {
+                                if (viewMode !== 'day' || !e.touches?.[0]) return;
+                                e.currentTarget.dataset.touchX = String(e.touches[0].clientX);
+                                e.currentTarget.dataset.touchY = String(e.touches[0].clientY);
+                            }}
+                            onTouchEnd={(e) => {
+                                if (viewMode !== 'day' || !e.changedTouches?.[0]) return;
+                                const startX = Number(e.currentTarget.dataset.touchX || 0);
+                                const startY = Number(e.currentTarget.dataset.touchY || 0);
+                                const dx = e.changedTouches[0].clientX - startX;
+                                const dy = e.changedTouches[0].clientY - startY;
+                                if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+                                    if (dx < 0) handleNext();
+                                    else handlePrev();
+                                }
+                            }}
+                        >
                             {daysToShow.map((day) => (
                                 <DayColumn
                                     key={day.format('YYYY-MM-DD')}

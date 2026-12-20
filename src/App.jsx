@@ -26,6 +26,7 @@ import SmartAppBanner from './components/SmartAppBanner';
 import { useNotificacoes } from './hooks/useNotificacoes';
 import CentroNotificacoesDrawer from './components/CentroNotificacoesDrawer';
 import CommandPalette from './components/CommandPalette';
+import OfflineBanner from './components/OfflineBanner';
 
 // --- LAZY LOADING DE PÁGINAS COM TRATAMENTO DE RE-DEPLOY ---
 const lazyWithRetry = (componentImport) =>
@@ -368,7 +369,11 @@ function App() {
     const [gerenciarExpandedMobile, setGerenciarExpandedMobile] = useState(false);
     const [gerenciarSubGrupo, setGerenciarSubGrupo] = useState(null);
     const [coordenadorMenuAnchorEl, setCoordenadorMenuAnchorEl] = useState(null);
-    const [darkMode, setDarkMode] = useState(() => localStorage.getItem('themeMode') === 'dark');
+    const [darkMode, setDarkMode] = useState(() => {
+        const saved = localStorage.getItem('themeMode');
+        if (saved === 'dark' || saved === 'light') return saved === 'dark';
+        return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+    });
     const [drawerNotificacoesAberto, setDrawerNotificacoesAberto] = useState(false);
 
     const [isLoggingIn, setIsLoggingIn] = useState(false);
@@ -1096,6 +1101,7 @@ function App() {
                         />
                     )}
                     <CommandPalette role={role} />
+                    <OfflineBanner />
                     <Suspense fallback={<LoadingFallback />}>
                         <Routes>
                              {!user ? (
