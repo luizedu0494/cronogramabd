@@ -14,7 +14,11 @@ dayjs.locale('pt-br');
 
 export default function PainelPortaLab() {
   const { labId } = useParams();
+  const isCorredor = !labId;
   const { todos: todosLabs } = useLaboratorios();
+  const labsAtivos = useMemo(() => (todosLabs || []).filter((l) => l.ativo !== false), [todosLabs]);
+  const [corredorIdx, setCorredorIdx] = useState(0);
+  const [avisoCorredor, setAvisoCorredor] = useState(null);
   const [agora, setAgora] = useState(() => dayjs());
   const [ultimaAtualizacao, setUltimaAtualizacao] = useState(() => dayjs());
   const [falhaAtualizacao, setFalhaAtualizacao] = useState(false);
@@ -26,6 +30,7 @@ export default function PainelPortaLab() {
   const debounceRef = useRef(null);
 
   const labInfo = useMemo(() => {
+    if (isCorredor) return labsAtivos[corredorIdx % Math.max(labsAtivos.length, 1)] || null;
     const alvo = decodeURIComponent(labId || '').toLowerCase();
     return (todosLabs || []).find(
       (l) =>
@@ -33,9 +38,9 @@ export default function PainelPortaLab() {
         String(l.dbId) === alvo ||
         l.name.toLowerCase() === alvo
     );
-  }, [todosLabs, labId]);
+  }, [isCorredor, labsAtivos, corredorIdx, todosLabs, labId]);
 
-  const labNome = labInfo?.name || decodeURIComponent(labId || '');
+  const labNome = labInfo?.name || (isCorredor ? '' : decodeURIComponent(labId || ''));
 
   const carregarAgendaDia = useCallback(async () => {
     if (!labNome) return;
@@ -67,6 +72,19 @@ export default function PainelPortaLab() {
           (ev) => !ev.laboratorio || ev.laboratorio === 'Todos' || ev.laboratorio === labNome
         )
       );
+
+      if (isCorredor) {
+        const { data: avisosData } = await supabase
+          .from('avisos')
+          .select('id, titulo, mensagem, prioridade, ativo, criado_em')
+          .order('criado_em', { ascending: false })
+          .limit(10);
+        const ativos = (avisosData || []).filter((av) => av.ativo !== false);
+        const peso = { urgente: 4, alta: 3, importante: 3, media: 2, normal: 1 };
+        ativos.sort((a, b) => (peso[(b.prioridade || 'normal').toLowerCase()] || 1) - (peso[(a.prioridade || 'normal').toLowerCase()] || 1));
+        setAvisoCorredor(ativos[0] || null);
+      }
+
       setUltimaAtualizacao(dayjs());
       setFalhaAtualizacao(false);
     } catch (err) {
@@ -75,7 +93,7 @@ export default function PainelPortaLab() {
     } finally {
       setCarregando(false);
     }
-  }, [labNome]);
+  }, [labNome, isCorredor]);
 
   const agendarRefresh = useCallback(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -85,28 +103,50 @@ export default function PainelPortaLab() {
   }, [carregarAgendaDia]);
 
   useEffect(() => {
+    if (!isCorredor || labsAtivos.length <= 1) return undefined;
+    const rotacao = setInterval(() => {
+      setCorredorIdx((prev) => (prev + 1) % labsAtivos.length);
+    }, 15_000);
+    return () => clearInterval(rotacao);
+  }, [isCorredor, labsAtivos.length]);
+
+  useEffect(() => {
     carregarAgendaDia();
     const timer = setInterval(() => setAgora(dayjs()), 30_000);
     const refresh = setInterval(carregarAgendaDia, 120_000);
 
     const channel = supabase
-      .channel(`painel_lab_${labNome}`)
+      .channel(`painel_lab_${isCorredor ? 'corredor' : labNome}`)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'aulas', filter: `laboratorio=eq.${labNome}` },
+        isCorredor
+          ? { event: '*', schema: 'public', table: 'aulas' }
+          : { event: '*', schema: 'public', table: 'aulas', filter: `laboratorio=eq.${labNome}` },
         agendarRefresh
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'eventos_manutencao', filter: `laboratorio=eq.${labNome}` },
-        agendarRefresh
-      )
-      .on(
+        isCorredor
+          ? { event: '*', schema: 'public', table: 'eventos_manutencao' }
+          : { event: '*', schema: 'public', table: 'eventos_manutencao', filter: `laboratorio=eq.${labNome}` },
+        (payload) => {
+          if (isCorredor && payload?.new?.laboratorio) {
+            const idxEmerg = labsAtivos.findIndex((l) => l.name === payload.new.laboratorio);
+            if (idxEmerg >= 0) setCorredorIdx(idxEmerg);
+          }
+          agendarRefresh();
+        }
+      );
+
+    if (!isCorredor) {
+      channel.on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'eventos_manutencao', filter: 'laboratorio=eq.Todos' },
         agendarRefresh
-      )
-      .subscribe();
+      );
+    }
+
+    channel.subscribe();
 
     return () => {
       clearInterval(timer);
@@ -114,7 +154,7 @@ export default function PainelPortaLab() {
       if (debounceRef.current) clearTimeout(debounceRef.current);
       supabase.removeChannel(channel);
     };
-  }, [labNome, carregarAgendaDia, agendarRefresh]);
+  }, [labNome, isCorredor, labsAtivos, carregarAgendaDia, agendarRefresh]);
 
   // Sincronizar ícone de tela cheia ao sair via ESC e recarga automática às 05:00
   useEffect(() => {
@@ -222,7 +262,9 @@ export default function PainelPortaLab() {
             <img src={cesmacLogo} alt="CESMAC" style={{ height: 48 }} />
             <Box>
               <Typography variant="h4" fontWeight={800} sx={{ color: '#4AADE8' }}>
-                {labNome || 'Laboratório'}
+                {isCorredor
+                  ? `${labNome || 'Painel Geral'} (${(corredorIdx % Math.max(labsAtivos.length, 1)) + 1}/${Math.max(labsAtivos.length, 1)})`
+                  : (labNome || 'Laboratório')}
               </Typography>
               <Typography variant="body1" sx={{ color: '#A0AEC0', textTransform: 'capitalize' }}>
                 {agora.format('dddd, DD [de] MMMM [de] YYYY')}
@@ -323,21 +365,46 @@ export default function PainelPortaLab() {
         )}
       </Box>
 
-      {/* Rodapé com QR Code local */}
-      <Stack direction="row" justifyContent="space-between" alignItems="center" mt={4} pt={2} borderTop="1px solid rgba(255,255,255,0.1)">
-        <Box>
-          <Typography variant="subtitle1" fontWeight={700}>
-            Consulte a disponibilidade completa pelo celular
-          </Typography>
-          <Typography variant="body2" sx={{ color: '#A0AEC0' }}>
-            Aponte a câmera para o QR Code ao lado para ver os horários livres deste laboratório.
-          </Typography>
-        </Box>
-        {qrDataUrl && (
-          <Box sx={{ bgcolor: '#ffffff', p: 1, borderRadius: 2 }}>
-            <img src={qrDataUrl} alt={`QR Code ${labNome}`} width={110} height={110} style={{ display: 'block' }} />
-          </Box>
+      {/* Rodapé com Aviso do Corredor + QR Code local */}
+      <Stack spacing={2} mt={4} pt={2} borderTop="1px solid rgba(255,255,255,0.1)">
+        {isCorredor && avisoCorredor && (
+          <Paper
+            sx={{
+              p: 1.5,
+              px: 2.5,
+              borderRadius: 2,
+              bgcolor: ['urgente', 'alta', 'importante'].includes((avisoCorredor.prioridade || '').toLowerCase())
+                ? 'rgba(239, 83, 80, 0.2)'
+                : 'rgba(30, 126, 200, 0.18)',
+              border: '1px solid',
+              borderColor: ['urgente', 'alta', 'importante'].includes((avisoCorredor.prioridade || '').toLowerCase())
+                ? '#EF5350'
+                : '#4AADE8',
+            }}
+          >
+            <Typography variant="subtitle1" fontWeight={700} sx={{ color: '#E8EDF5' }}>
+              📢 {avisoCorredor.titulo}:{' '}
+              <Box component="span" sx={{ fontWeight: 400, color: '#CBD5E1' }}>
+                {avisoCorredor.mensagem}
+              </Box>
+            </Typography>
+          </Paper>
         )}
+        <Stack direction="row" justifyContent="space-between" alignItems="center">
+          <Box>
+            <Typography variant="subtitle1" fontWeight={700}>
+              Consulte a disponibilidade completa pelo celular
+            </Typography>
+            <Typography variant="body2" sx={{ color: '#A0AEC0' }}>
+              Aponte a câmera para o QR Code ao lado para ver os horários livres deste laboratório.
+            </Typography>
+          </Box>
+          {qrDataUrl && (
+            <Box sx={{ bgcolor: '#ffffff', p: 1, borderRadius: 2 }}>
+              <img src={qrDataUrl} alt={`QR Code ${labNome}`} width={110} height={110} style={{ display: 'block' }} />
+            </Box>
+          )}
+        </Stack>
       </Stack>
     </Box>
   );

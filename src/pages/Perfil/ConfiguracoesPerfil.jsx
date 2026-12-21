@@ -31,6 +31,9 @@ function ConfiguracoesPerfil() {
     const [silencioFim, setSilencioFim] = useState('');
     const [tiposDesabilitados, setTiposDesabilitados] = useState([]);
     const [salvandoPrefs, setSalvandoPrefs] = useState(false);
+    const [atalhosDesativados, setAtalhosDesativados] = useState(
+        () => localStorage.getItem('cronolab_atalhos_desativados') === 'true'
+    );
 
     useEffect(() => {
         const fetchProfileAndPushStatus = async () => {
@@ -345,6 +348,19 @@ function ConfiguracoesPerfil() {
                                         />
                                     }
                                     label="Receber notificações Push no navegador / celular"
+                                />
+                                <FormControlLabel
+                                    control={
+                                        <Switch
+                                            checked={atalhosDesativados}
+                                            onChange={(e) => {
+                                                const v = e.target.checked;
+                                                setAtalhosDesativados(v);
+                                                localStorage.setItem('cronolab_atalhos_desativados', String(v));
+                                            }}
+                                        />
+                                    }
+                                    label="Desativar atalhos de teclado de 1 tecla (acessibilidade)"
                                 />
                             </Stack>
 

@@ -25,5 +25,22 @@
   "display": "standalone",
   "orientation": "portrait-primary",
   "theme_color": "#1E7EC8",
-  "background_color": "#0B0F18"
+  "background_color": "#0B0F18",
+  "shortcuts": [
+    {
+      "name": "Hoje no Cronograma",
+      "short_name": "Hoje",
+      "url": "/#/calendario"
+    },
+    {
+      "name": "Consulta de Disponibilidade",
+      "short_name": "Livres",
+      "url": "/#/consulta-disponibilidade"
+    },
+    {
+      "name": "Propor Aula",
+      "short_name": "Propor",
+      "url": "/#/propor-aula"
+    }
+  ]
 }

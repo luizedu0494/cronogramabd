@@ -76,6 +76,7 @@ const ConsultaDisponibilidade = lazyWithRetry(() => import('./ConsultaDisponibil
 const BackupSistema = lazyWithRetry(() => import('./pages/Gerenciar/BackupSistema'));
 const DashboardKPI = lazyWithRetry(() => import('./pages/Dashboard/DashboardKPI'));
 const PainelPortaLab = lazyWithRetry(() => import('./pages/Cronograma/PainelPortaLab'));
+const ImprimirQRLaboratorios = lazyWithRetry(() => import('./pages/Gerenciar/ImprimirQRLaboratorios'));
 
 
 const LoadingFallback = () => (<Box display="flex" justifyContent="center" alignItems="center" height="80vh"><CircularProgress /></Box>);
@@ -93,7 +94,7 @@ const ServiceWorkerNavigationListener = () => {
     }, [navigate]);
     return null;
 };
-const MainLayout = () => (<Container maxWidth="xl" sx={{ mt: { xs: 1.5, sm: 4 }, mb: { xs: 8, sm: 4 }, px: { xs: 1.5, sm: 3 } }}><Outlet /></Container>);
+const MainLayout = () => (<Container component="main" id="main-content" tabIndex={-1} maxWidth="xl" sx={{ mt: { xs: 1.5, sm: 4 }, mb: { xs: 8, sm: 4 }, px: { xs: 1.5, sm: 3 }, '&:focus': { outline: 'none' } }}><Outlet /></Container>);
 const LoginScreen = ({ emailInput, setEmailInput, passwordInput, setPasswordInput, handleDirectLogin, handleGoogleLogin, handleForgotPassword, handlePublicGuestAccess, isLoggingIn, isRegistering, setIsRegistering, nameInput, setNameInput }) => {
     const [showPassword, setShowPassword] = useState(false);
 
@@ -428,11 +429,17 @@ function App() {
     }, []);
 
     useEffect(() => {
-        if (userProfileData?.role !== 'coordenador') return;
+        if (userProfileData?.role !== 'coordenador') {
+            navigator.clearAppBadge?.().catch(() => {});
+            return;
+        }
         const fetchPending = async () => {
             try {
                 const { data } = await supabase.from('aulas').select('id').eq('status', 'pendente');
-                setPendingProposalsCount(data?.length || 0);
+                const qtd = data?.length || 0;
+                setPendingProposalsCount(qtd);
+                if (qtd > 0) navigator.setAppBadge?.(qtd).catch(() => {});
+                else navigator.clearAppBadge?.().catch(() => {});
             } catch (e) {
                 console.error('Erro ao buscar pendências:', e);
             }
@@ -632,6 +639,29 @@ function App() {
         <ThemeProvider theme={theme}>
             <CssBaseline />
             <Router>
+                <Box
+                    component="a"
+                    href="#main-content"
+                    sx={{
+                        position: 'absolute',
+                        left: -9999,
+                        '&:focus': {
+                            position: 'fixed',
+                            top: 8,
+                            left: 8,
+                            zIndex: 2000,
+                            bgcolor: 'primary.main',
+                            color: '#ffffff',
+                            px: 2,
+                            py: 1,
+                            borderRadius: 1,
+                            textDecoration: 'none',
+                            fontWeight: 700,
+                        },
+                    }}
+                >
+                    Pular para o conteúdo
+                </Box>
                 <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="pt-br">
                     <SmartAppBanner />
                     {user && !approvalPending && (
@@ -854,6 +884,10 @@ function App() {
                                                         <ListItemIcon><FlaskConical size={16} /></ListItemIcon>
                                                         <ListItemText primary="Laboratórios" primaryTypographyProps={{ fontSize: '0.84rem' }} />
                                                     </MenuItem>
+                                                    <MenuItem component={Link} to="/gerenciar/qr-laboratorios" onClick={handleMenuClose} sx={{ minHeight: 38, borderRadius: 2 }}>
+                                                        <ListItemIcon><FlaskConical size={16} /></ListItemIcon>
+                                                        <ListItemText primary="Imprimir QRs" primaryTypographyProps={{ fontSize: '0.84rem' }} />
+                                                    </MenuItem>
                                                     <MenuItem component={Link} to="/gerenciar-professores" onClick={handleMenuClose} sx={{ minHeight: 38, borderRadius: 2 }}>
                                                         <ListItemIcon><UserCheck size={16} /></ListItemIcon>
                                                         <ListItemText primary="Professores" primaryTypographyProps={{ fontSize: '0.84rem' }} />
@@ -1008,6 +1042,10 @@ function App() {
                                                     <ListItemIcon><FlaskConical size={15} /></ListItemIcon>
                                                     <ListItemText primary="Laboratórios" primaryTypographyProps={{ fontSize: '0.82rem' }} />
                                                 </MenuItem>
+                                                <MenuItem component={Link} to="/gerenciar/qr-laboratorios" onClick={handleMenuClose}>
+                                                    <ListItemIcon><FlaskConical size={15} /></ListItemIcon>
+                                                    <ListItemText primary="Imprimir QRs" primaryTypographyProps={{ fontSize: '0.82rem' }} />
+                                                </MenuItem>
                                                 <MenuItem component={Link} to="/gerenciar-professores" onClick={handleMenuClose}>
                                                     <ListItemIcon><UserCheck size={15} /></ListItemIcon>
                                                     <ListItemText primary="Professores" primaryTypographyProps={{ fontSize: '0.82rem' }} />
@@ -1109,6 +1147,7 @@ function App() {
                     <OfflineBanner />
                     <Suspense fallback={<LoadingFallback />}>
                         <Routes>
+                            <Route path="/painel" element={<PainelPortaLab />} />
                             <Route path="/painel/lab/:labId" element={<PainelPortaLab />} />
                              {!user ? (
                                 <Route 
@@ -1191,6 +1230,7 @@ function App() {
                                         <Route path="/gerenciar-avisos" element={<GerenciarAvisos />} />
                                         <Route path="/gerenciar-periodos" element={<GerenciarPeriodos />} />
                                         <Route path="/gerenciar-laboratorios" element={<GerenciarLaboratorios />} />
+                                        <Route path="/gerenciar/qr-laboratorios" element={<ImprimirQRLaboratorios />} />
                                         <Route path="/gerenciar-professores" element={<GerenciarProfessores />} />
                                         <Route path="/gerenciar-eventos-avancado" element={<GerenciarEventosAvancado userInfo={userProfileData} />} />
                                         <Route path="/analise-aulas" element={<AnaliseAulas />} />
