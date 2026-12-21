@@ -3,7 +3,11 @@ import { useEffect } from 'react';
 export default function useAtalhos(mapa) {
   useEffect(() => {
     const onKey = (e) => {
-      if (localStorage.getItem('cronolab_atalhos_desativados') === 'true') return;
+      try {
+        if (localStorage.getItem('cronolab_atalhos_desativados') === 'true') return;
+      } catch {
+        // Ignora em modo privado restrito
+      }
       const alvo = e.target;
       const digitando =
         ['INPUT', 'TEXTAREA', 'SELECT'].includes(alvo?.tagName) ||

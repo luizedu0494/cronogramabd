@@ -18,6 +18,7 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 5 * 60 * 1000, // 5 minutos de cache padrão
+      gcTime: 1000 * 60 * 60 * 12, // 12h para compatibilidade com persistQueryClient
       refetchOnWindowFocus: false,
     },
   },
@@ -28,7 +29,6 @@ const QUERIES_PUBLICAS_CACHEAVEIS = new Set([
   'tipos-laboratorio',
   'cursos',
   'aulas-publicas',
-  'eventos-publicos',
 ]);
 
 if (typeof window !== 'undefined') {
@@ -59,6 +59,7 @@ if (typeof window !== 'undefined') {
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
     window.addEventListener('load', async () => {
       try {
+        let pediuAtualizar = false;
         const reg = await navigator.serviceWorker.register('/sw.js');
         reg.addEventListener('updatefound', () => {
           const novo = reg.installing;
@@ -68,16 +69,18 @@ if (typeof window !== 'undefined') {
                 duration: Infinity,
                 action: {
                   label: 'Atualizar',
-                  onClick: () => novo.postMessage({ tipo: 'SKIP_WAITING' }),
+                  onClick: () => {
+                    pediuAtualizar = true;
+                    novo.postMessage({ tipo: 'SKIP_WAITING' });
+                  },
                 },
               });
             }
           });
         });
-        let refreshing = false;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
-          if (!refreshing) {
-            refreshing = true;
+          if (pediuAtualizar) {
+            pediuAtualizar = false;
             window.location.reload();
           }
         });

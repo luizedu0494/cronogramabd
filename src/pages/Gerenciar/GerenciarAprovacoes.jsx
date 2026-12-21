@@ -417,9 +417,13 @@ function GerenciarAprovacoes() {
         setConfirmDialog({ open: false, aula: null, acao: null });
         setProcessando(aula.id);
 
-        // Atualização Otimista Imediata da UI Local
+        // Atualização Otimista Imediata da UI Local e avanço de foco
         if (currentTab === 'pendente') {
+            const idxAtual = listaAtiva.findIndex(p => p.id === aula.id);
+            const restante = listaAtiva.filter(p => p.id !== aula.id);
             setPendentesGlobal(prev => prev.filter(p => p.id !== aula.id));
+            const proximo = restante[Math.min(idxAtual, restante.length - 1)] || null;
+            setAulaSelecionada(proximo);
         }
 
         try {

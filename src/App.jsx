@@ -77,6 +77,7 @@ const BackupSistema = lazyWithRetry(() => import('./pages/Gerenciar/BackupSistem
 const DashboardKPI = lazyWithRetry(() => import('./pages/Dashboard/DashboardKPI'));
 const PainelPortaLab = lazyWithRetry(() => import('./pages/Cronograma/PainelPortaLab'));
 const ImprimirQRLaboratorios = lazyWithRetry(() => import('./pages/Gerenciar/ImprimirQRLaboratorios'));
+const GerenciarLixeira = lazyWithRetry(() => import('./pages/Gerenciar/GerenciarLixeira'));
 
 
 const LoadingFallback = () => (<Box display="flex" justifyContent="center" alignItems="center" height="80vh"><CircularProgress /></Box>);
@@ -895,6 +896,10 @@ function App() {
                                                         <ListItemIcon><FlaskConical size={16} /></ListItemIcon>
                                                         <ListItemText primary="QRs & Painéis TV" primaryTypographyProps={{ fontSize: '0.84rem' }} />
                                                     </MenuItem>
+                                                    <MenuItem component={Link} to="/gerenciar/lixeira" onClick={handleMenuClose} sx={{ minHeight: 38, borderRadius: 2 }}>
+                                                        <ListItemIcon><History size={16} /></ListItemIcon>
+                                                        <ListItemText primary="Lixeira (30 dias)" primaryTypographyProps={{ fontSize: '0.84rem' }} />
+                                                    </MenuItem>
                                                     <MenuItem component="a" href="#/painel" target="_blank" rel="noopener noreferrer" onClick={handleMenuClose} sx={{ minHeight: 38, borderRadius: 2 }}>
                                                         <ListItemIcon><Eye size={16} /></ListItemIcon>
                                                         <ListItemText primary="Abrir Painel TV (Corredor)" primaryTypographyProps={{ fontSize: '0.84rem' }} />
@@ -1056,6 +1061,10 @@ function App() {
                                                 <MenuItem component={Link} to="/gerenciar/qr-laboratorios" onClick={handleMenuClose}>
                                                     <ListItemIcon><FlaskConical size={15} /></ListItemIcon>
                                                     <ListItemText primary="QRs & Painéis TV" primaryTypographyProps={{ fontSize: '0.82rem' }} />
+                                                </MenuItem>
+                                                <MenuItem component={Link} to="/gerenciar/lixeira" onClick={handleMenuClose}>
+                                                    <ListItemIcon><History size={15} /></ListItemIcon>
+                                                    <ListItemText primary="Lixeira (30 dias)" primaryTypographyProps={{ fontSize: '0.82rem' }} />
                                                 </MenuItem>
                                                 <MenuItem component="a" href="#/painel" target="_blank" rel="noopener noreferrer" onClick={handleMenuClose}>
                                                     <ListItemIcon><Eye size={15} /></ListItemIcon>
@@ -1247,6 +1256,7 @@ function App() {
                                         <Route path="/gerenciar-periodos" element={<GerenciarPeriodos />} />
                                         <Route path="/gerenciar-laboratorios" element={<GerenciarLaboratorios />} />
                                         <Route path="/gerenciar/qr-laboratorios" element={<ImprimirQRLaboratorios />} />
+                                        <Route path="/gerenciar/lixeira" element={<GerenciarLixeira />} />
                                         <Route path="/gerenciar-professores" element={<GerenciarProfessores />} />
                                         <Route path="/gerenciar-eventos-avancado" element={<GerenciarEventosAvancado userInfo={userProfileData} />} />
                                         <Route path="/analise-aulas" element={<AnaliseAulas />} />

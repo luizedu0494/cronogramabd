@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
     Container, Typography, Box, CircularProgress, Alert, Paper, Grid,
     Button, IconButton, Tooltip, Collapse, FormControl, InputLabel,
@@ -623,6 +624,26 @@ function CalendarioCronograma({ userInfo }) {
     const { ativos: labsAtivos } = useLaboratorios();
     const theme = useTheme();
     const [searchParams, setSearchParams] = useSearchParams();
+    const queryClient = useQueryClient();
+
+    const FILTROS_PADRAO = { laboratorio: [], cursos: [], assunto: '', turno: [], status: ['aprovada'], tipoConteudo: 'todos' };
+    const lerFiltrosSalvos = () => {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY_FILTROS);
+            if (!raw) return null;
+            return { ...FILTROS_PADRAO, ...JSON.parse(raw) };
+        } catch {
+            return null;
+        }
+    };
+
+    const atualizarUrl = useCallback((mudancas) => {
+        setSearchParams((prev) => {
+            const p = new URLSearchParams(prev);
+            Object.entries(mudancas).forEach(([k, v]) => (v == null || v === '' ? p.delete(k) : p.set(k, v)));
+            return p;
+        }, { replace: true });
+    }, [setSearchParams]);
     
     // --- ESTADO DE VISUALIZAÇÃO ('week' ou 'day') ---
     const [viewMode, setViewMode] = useState('week'); 
@@ -643,22 +664,30 @@ function CalendarioCronograma({ userInfo }) {
     const [filtros, setFiltros] = useState(() => {
         const cursoParam = searchParams.get('curso');
         const turnoParam = searchParams.get('turno');
-        if (cursoParam || turnoParam) {
-            const base = { laboratorio: [], cursos: cursoParam ? [cursoParam] : [], assunto: '', turno: turnoParam ? [turnoParam] : [], status: ['aprovada'], tipoConteudo: 'todos' };
-            localStorage.setItem('cronolab_minha_turma', JSON.stringify({ curso: cursoParam || '', turno: turnoParam || '' }));
-            return base;
+        const labParam = searchParams.get('lab');
+        if (cursoParam || turnoParam || labParam) {
+            return {
+                ...FILTROS_PADRAO,
+                cursos: cursoParam ? [cursoParam] : [],
+                turno: turnoParam ? [turnoParam] : [],
+                laboratorio: labParam ? [labParam] : [],
+            };
         }
-        const saved = localStorage.getItem(STORAGE_KEY_FILTROS);
-        if (saved) return JSON.parse(saved);
+        const saved = lerFiltrosSalvos();
+        if (saved) return saved;
         const turmaSaved = localStorage.getItem('cronolab_minha_turma');
         if (turmaSaved) {
             try {
                 const t = JSON.parse(turmaSaved);
-                return { laboratorio: [], cursos: t.curso ? [t.curso] : [], assunto: '', turno: t.turno ? [t.turno] : [], status: ['aprovada'], tipoConteudo: 'todos' };
+                return { ...FILTROS_PADRAO, cursos: t.curso ? [t.curso] : [], turno: t.turno ? [t.turno] : [] };
             } catch { /* ignore */ }
         }
-        return { laboratorio: [], cursos: [], assunto: '', turno: [], status: ['aprovada'], tipoConteudo: 'todos' };
+        return FILTROS_PADRAO;
     });
+
+    const [aulaAlvoId, setAulaAlvoId] = useState(null);
+    const [aulaDetalheDireto, setAulaDetalheDireto] = useState(null);
+    const [dadosOfflineEm, setDadosOfflineEm] = useState(null);
 
     const [minhaTurmaOpen, setMinhaTurmaOpen] = useState(false);
     const [turmaCursoSel, setTurmaCursoSel] = useState('');
@@ -675,10 +704,9 @@ function CalendarioCronograma({ userInfo }) {
     const [nomeNovaVisao, setNomeNovaVisao] = useState('');
     
     const [filtrosVisiveis, setFiltrosVisiveis] = useState(() => {
-        const saved = localStorage.getItem(STORAGE_KEY_FILTROS);
-        if (!saved) return false;
-        const parsed = JSON.parse(saved);
-        return parsed.laboratorio.length > 0 || parsed.cursos.length > 0 || parsed.turno.length > 0 || parsed.assunto !== '';
+        const parsed = lerFiltrosSalvos();
+        if (!parsed) return false;
+        return (parsed.laboratorio?.length || 0) > 0 || (parsed.cursos?.length || 0) > 0 || (parsed.turno?.length || 0) > 0 || Boolean(parsed.assunto);
     });
     
     // Modais
@@ -731,13 +759,14 @@ function CalendarioCronograma({ userInfo }) {
         setLoading(true);
         const startISO = weekStart.toISOString();
         const endISO = weekEnd.toISOString();
-        
-        try {
-                const isPublic = !userInfo || userInfo?.role === 'visualizador';
-                const selectAulas = isPublic
-                    ? 'id, assunto, tipo_atividade, laboratorio, laboratorio_id, horario_slot, data_inicio, data_fim, status, is_revisao, tipo_revisao, tipo_revisao_label, is_prova, liga, observacoes, origem, created_at, updated_at, aula_cursos(curso)'
-                    : '*, aula_cursos(curso)';
-                const [aulasRes, eventosRes, periodosRes] = await Promise.all([
+        const isPublic = !userInfo || userInfo?.role === 'visualizador';
+        const key = [isPublic ? 'aulas-publicas' : 'aulas-equipe', startISO, userInfo?.role || 'anon'];
+
+        const buscar = async () => {
+            const selectAulas = isPublic
+                ? 'id, assunto, tipo_atividade, laboratorio, laboratorio_id, horario_slot, data_inicio, data_fim, status, is_revisao, tipo_revisao, tipo_revisao_label, is_prova, liga, observacoes, origem, created_at, updated_at, aula_cursos(curso)'
+                : '*, aula_cursos(curso)';
+            const [aulasRes, eventosRes, periodosRes] = await Promise.all([
                 supabase.from('aulas')
                     .select(selectAulas)
                     .gte('data_inicio', startISO)
@@ -752,8 +781,35 @@ function CalendarioCronograma({ userInfo }) {
                     .lte('data_inicio', endISO)
                     .gte('data_fim', startISO)
             ]);
+            if (aulasRes.error) throw aulasRes.error;
+            if (eventosRes.error) throw eventosRes.error;
+            if (periodosRes.error) throw periodosRes.error;
+            return {
+                aulas: aulasRes.data || [],
+                eventos: eventosRes.data || [],
+                periodos: periodosRes.data || [],
+            };
+        };
 
-            const aulasData = aulasRes.data || [];
+        try {
+            let bundle;
+            let usouCacheOffline = false;
+            try {
+                bundle = await queryClient.fetchQuery({ queryKey: key, queryFn: buscar, staleTime: 30_000 });
+            } catch (err) {
+                bundle = queryClient.getQueryData(key);
+                if (!bundle) throw err;
+                usouCacheOffline = true;
+            }
+
+            if (usouCacheOffline) {
+                const updatedAt = queryClient.getQueryState(key)?.dataUpdatedAt;
+                setDadosOfflineEm(updatedAt ? dayjs(updatedAt).format('HH:mm') : 'cache');
+            } else {
+                setDadosOfflineEm(null);
+            }
+
+            const aulasData = bundle.aulas || [];
             setAulas(aulasData
                 .map(d => ({
                     id: d.id,
@@ -773,15 +829,15 @@ function CalendarioCronograma({ userInfo }) {
                 })
             );
 
-            const eventosData = eventosRes.data || [];
+            const eventosData = bundle.eventos || [];
             setEventos(eventosData.map(d => ({
                 id: d.id,
                 ...d,
                 start: new Date(d.data_inicio),
                 end: new Date(d.data_fim)
             })));
-            
-            const periodosData = (periodosRes.data || []).map(p => ({
+
+            const periodosData = (bundle.periodos || []).map(p => ({
                 id: p.id,
                 descricao: p.descricao,
                 start: dayjs(p.data_inicio).startOf('day'),
@@ -789,14 +845,44 @@ function CalendarioCronograma({ userInfo }) {
                 tipo: p.tipo
             }));
             setPeriodosBloqueio(periodosData);
-        } catch (err) { 
-            console.warn('Aviso ao carregar dados do calendário:', err.message); 
-        } finally { 
-            setLoading(false); 
+        } catch (err) {
+            console.warn('Aviso ao carregar dados do calendário:', err.message);
+        } finally {
+            setLoading(false);
         }
-    }, [weekStart, weekEnd, userInfo?.role]);
+    }, [weekStart, weekEnd, userInfo?.role, queryClient]);
 
     useEffect(() => { fetchDados(); }, [fetchDados]);
+
+    const aulaParam = searchParams.get('aula');
+    useEffect(() => {
+        if (!aulaParam) return;
+        let ativo = true;
+        supabase.from('aulas').select('id, data_inicio').eq('id', aulaParam).maybeSingle()
+            .then(({ data }) => {
+                if (!ativo) return;
+                if (data) {
+                    const dt = dayjs(data.data_inicio);
+                    setCurrentDate(dt);
+                    setViewMode('day');
+                    setAulaAlvoId(data.id);
+                    atualizarUrl({ date: dt.format('YYYY-MM-DD'), aula: null });
+                } else {
+                    toast.info('Esta aula foi alterada ou removida.');
+                    atualizarUrl({ aula: null });
+                }
+            });
+        return () => { ativo = false; };
+    }, [aulaParam, atualizarUrl]);
+
+    useEffect(() => {
+        if (!aulaAlvoId) return;
+        const alvo = aulas.find((a) => String(a.id) === String(aulaAlvoId));
+        if (alvo) {
+            setAulaDetalheDireto(alvo);
+            setAulaAlvoId(null);
+        }
+    }, [aulas, aulaAlvoId]);
 
     const navigate = useNavigate();
     const [perspectiva, setPerspectiva] = useState('todos');
@@ -846,20 +932,20 @@ function CalendarioCronograma({ userInfo }) {
         const unit = viewMode === 'day' ? 'day' : 'week';
         const newDate = currentDate.subtract(1, unit);
         setCurrentDate(newDate);
-        setSearchParams({ date: newDate.format('YYYY-MM-DD') });
+        atualizarUrl({ date: newDate.format('YYYY-MM-DD') });
     };
 
     const handleNext = () => {
         const unit = viewMode === 'day' ? 'day' : 'week';
         const newDate = currentDate.add(1, unit);
         setCurrentDate(newDate);
-        setSearchParams({ date: newDate.format('YYYY-MM-DD') });
+        atualizarUrl({ date: newDate.format('YYYY-MM-DD') });
     };
 
     const handleToday = () => {
         const today = dayjs();
         setCurrentDate(today);
-        setSearchParams({ date: today.format('YYYY-MM-DD') });
+        atualizarUrl({ date: today.format('YYYY-MM-DD') });
     };
 
     const handleDayClick = (day) => {
@@ -1598,6 +1684,9 @@ function CalendarioCronograma({ userInfo }) {
                                 label="Legenda"
                                 onClick={() => setLegendaAberta((prev) => !prev)}
                             />
+                            {dadosOfflineEm && (
+                                <Chip size="small" color="warning" variant="outlined" label={`Offline · Dados de ${dadosOfflineEm}`} />
+                            )}
                             <Typography variant="caption" color="text.secondary" role="status" aria-live="polite">
                                 {aulasFiltradas.length} aula(s) no filtro atual
                             </Typography>
@@ -2043,6 +2132,43 @@ function CalendarioCronograma({ userInfo }) {
                     loading={actionLoading} 
                     onConfirm={handleBulkDelete}
                 />
+
+                <Dialog open={Boolean(aulaDetalheDireto)} onClose={() => setAulaDetalheDireto(null)} maxWidth="sm" fullWidth>
+                    {aulaDetalheDireto && (
+                        <>
+                            <DialogTitle>{aulaDetalheDireto.title || aulaDetalheDireto.assunto}</DialogTitle>
+                            <DialogContent dividers>
+                                <Typography variant="body2" gutterBottom>
+                                    <strong>Laboratório:</strong> {aulaDetalheDireto.laboratorio || 'Não informado'}
+                                </Typography>
+                                <Typography variant="body2" gutterBottom>
+                                    <strong>Horário:</strong> {dayjs(aulaDetalheDireto.start).format('DD/MM/YYYY HH:mm')} – {dayjs(aulaDetalheDireto.end).format('HH:mm')}
+                                </Typography>
+                                {aulaDetalheDireto.cursos?.length > 0 && (
+                                    <Typography variant="body2" gutterBottom>
+                                        <strong>Cursos:</strong> {aulaDetalheDireto.cursos.join(', ')}
+                                    </Typography>
+                                )}
+                                {aulaDetalheDireto.observacoes && (
+                                    <Typography variant="body2" sx={{ mt: 1 }}>
+                                        <strong>Observações:</strong> {aulaDetalheDireto.observacoes}
+                                    </Typography>
+                                )}
+                            </DialogContent>
+                            <DialogActions>
+                                <Button startIcon={<ShareIcon />} onClick={() => compartilharAulaWhatsApp(aulaDetalheDireto)}>
+                                    WhatsApp
+                                </Button>
+                                {userInfo?.role === 'coordenador' && (
+                                    <Button onClick={() => { setAulaParaAcao(aulaDetalheDireto); setAulaDetalheDireto(null); setIsEditModalOpen(true); }}>
+                                        Editar
+                                    </Button>
+                                )}
+                                <Button variant="contained" onClick={() => setAulaDetalheDireto(null)}>Fechar</Button>
+                            </DialogActions>
+                        </>
+                    )}
+                </Dialog>
 
                 <Snackbar open={feedback.open} autoHideDuration={4000} onClose={() => setFeedback({...feedback, open: false})}><Alert severity={feedback.severity}>{feedback.message}</Alert></Snackbar>
             </Container>

@@ -26,11 +26,13 @@ export function compartilharAulaWhatsApp(aula) {
   const horario = aula?.horarioSlotString || aula?.horarioSlot || aula?.horario || '';
   const titulo = aula?.title || aula?.assunto || 'Aula prática';
 
+  const aulaParam = aula?.id ? `${dataUrl ? '&' : '?'}aula=${encodeURIComponent(aula.id)}` : '';
+
   const texto =
     `📅 *${titulo}*\n` +
     `🧪 ${lab}\n` +
     (dataFmt ? `🗓 ${dataFmt}${horario ? ` · ${horario}` : ''}\n` : '') +
-    `Veja no CronoLab: ${window.location.origin}/#/calendario${dataUrl ? `?date=${dataUrl}` : ''}`;
+    `Veja no CronoLab: ${window.location.origin}/#/calendario${dataUrl ? `?date=${dataUrl}` : ''}${aulaParam}`;
 
   return enviarTextoWhatsApp(texto);
 }
