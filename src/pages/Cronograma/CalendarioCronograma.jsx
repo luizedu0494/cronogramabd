@@ -426,7 +426,7 @@ const DayColumn = ({ day, viewMode, aulasFiltradas, eventosFiltrados, periodosBl
     filtroAtivo, userInfo, theme, handleDayClick,
     setEventoParaAcao, setIsEventModalOpen, fetchDados,
     setAulaParaAcao, setIsEditModalOpen, setIsDeleteModalOpen, setIsAddModalOpen,
-    handleExcluirAulaComDesfazer,
+    handleExcluirAulaComDesfazer, handleExcluirEventoComDesfazer,
     isSelectionMode, selectedAulasIds, setSelectedAulasIds, selectedEventosIds, setSelectedEventosIds }) => {
 
     const isToday = day.isSame(dayjs(), 'day');
@@ -537,12 +537,7 @@ const DayColumn = ({ day, viewMode, aulasFiltradas, eventosFiltrados, periodosBl
                                     key={evento.id} evento={evento}
                                     isCoordenador={userInfo?.role === 'coordenador'}
                                     onEdit={() => { setEventoParaAcao(evento); setIsEventModalOpen(true); }}
-                                    onDelete={async () => {
-                                        if(window.confirm("Excluir evento?")) {
-                                            await supabase.from('eventos_manutencao').delete().eq('id', evento.id);
-                                            fetchDados();
-                                        }
-                                    }}
+                                    onDelete={() => handleExcluirEventoComDesfazer(evento)}
                                     isSelectionMode={isSelectionMode}
                                     isSelected={selectedEventosIds.includes(evento.id)}
                                     onToggleSelect={(id) => setSelectedEventosIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id])}
@@ -887,6 +882,45 @@ function CalendarioCronograma({ userInfo }) {
         }
     };
 
+    const handleExcluirEventoComDesfazer = async (evento) => {
+        if (!evento?.id) return;
+        try {
+            const { data: rawEvento } = await supabase
+                .from('eventos_manutencao')
+                .select('*')
+                .eq('id', evento.id)
+                .maybeSingle();
+
+            const { error: delErr } = await supabase.from('eventos_manutencao').delete().eq('id', evento.id);
+            if (delErr) {
+                toast.error('Não foi possível excluir o evento.');
+                return;
+            }
+            fetchDados();
+
+            toast('Evento excluído', {
+                duration: 8000,
+                action: rawEvento
+                    ? {
+                        label: 'Desfazer',
+                        onClick: async () => {
+                            const { error: insErr } = await supabase.from('eventos_manutencao').insert(rawEvento);
+                            if (insErr) {
+                                toast.error('Não foi possível restaurar o evento.');
+                                return;
+                            }
+                            toast.success('Evento restaurado');
+                            fetchDados();
+                        },
+                    }
+                    : undefined,
+            });
+        } catch (err) {
+            console.error('Erro ao excluir evento:', err);
+            toast.error('Erro ao excluir evento.');
+        }
+    };
+
     useAtalhos({
         t: handleToday,
         arrowleft: handlePrev,
@@ -899,24 +933,66 @@ function CalendarioCronograma({ userInfo }) {
     const handleBulkDelete = async () => {
         setActionLoading(true);
         try {
-            const aulasParaLog = aulas.filter(a => selectedAulasIds.includes(a.id));
+            const aulasIdsCopy = [...selectedAulasIds];
+            const eventosIdsCopy = [...selectedEventosIds];
+
+            const [{ data: rawAulas }, { data: rawCursos }, { data: rawTecnicos }, { data: rawEventos }] = await Promise.all([
+                aulasIdsCopy.length > 0 ? supabase.from('aulas').select('*').in('id', aulasIdsCopy) : Promise.resolve({ data: [] }),
+                aulasIdsCopy.length > 0 ? supabase.from('aula_cursos').select('aula_id, curso').in('aula_id', aulasIdsCopy) : Promise.resolve({ data: [] }),
+                aulasIdsCopy.length > 0 ? supabase.from('aula_tecnicos').select('aula_id, tecnico_uid').in('aula_id', aulasIdsCopy) : Promise.resolve({ data: [] }),
+                eventosIdsCopy.length > 0 ? supabase.from('eventos_manutencao').select('*').in('id', eventosIdsCopy) : Promise.resolve({ data: [] }),
+            ]);
+
+            const aulasParaLog = aulas.filter(a => aulasIdsCopy.includes(a.id));
             for (const aula of aulasParaLog) {
                 await registrarLogExclusao(aula, userInfo);
             }
 
-            if (selectedAulasIds.length > 0) {
-                await supabase.from('aulas').delete().in('id', selectedAulasIds);
+            if (aulasIdsCopy.length > 0) {
+                await supabase.from('aulas').delete().in('id', aulasIdsCopy);
             }
-            if (selectedEventosIds.length > 0) {
-                await supabase.from('eventos_manutencao').delete().in('id', selectedEventosIds);
+            if (eventosIdsCopy.length > 0) {
+                await supabase.from('eventos_manutencao').delete().in('id', eventosIdsCopy);
             }
 
-            const total = selectedAulasIds.length + selectedEventosIds.length;
-            setFeedback({ open: true, message: `${total} item(ns) excluído(s)!`, severity: 'success' });
+            const total = aulasIdsCopy.length + eventosIdsCopy.length;
             setIsSelectionMode(false);
             setSelectedAulasIds([]);
             setSelectedEventosIds([]);
             fetchDados();
+
+            const temBackup = (rawAulas?.length || 0) + (rawEventos?.length || 0) > 0;
+            toast(`${total} item(ns) excluído(s)`, {
+                duration: 10000,
+                action: temBackup
+                    ? {
+                        label: 'Desfazer',
+                        onClick: async () => {
+                            try {
+                                if (rawAulas?.length > 0) {
+                                    const { error: insAulasErr } = await supabase.from('aulas').insert(rawAulas);
+                                    if (insAulasErr) throw insAulasErr;
+                                    if (rawCursos?.length > 0) {
+                                        await supabase.from('aula_cursos').insert(rawCursos);
+                                    }
+                                    if (rawTecnicos?.length > 0) {
+                                        await supabase.from('aula_tecnicos').insert(rawTecnicos);
+                                    }
+                                }
+                                if (rawEventos?.length > 0) {
+                                    const { error: insEvErr } = await supabase.from('eventos_manutencao').insert(rawEventos);
+                                    if (insEvErr) throw insEvErr;
+                                }
+                                toast.success(`${total} item(ns) restaurado(s)`);
+                                fetchDados();
+                            } catch (err) {
+                                console.error('Erro ao restaurar lote:', err);
+                                toast.error('Não foi possível restaurar todos os itens.');
+                            }
+                        },
+                    }
+                    : undefined,
+            });
         } catch (e) {
             console.error("Erro ao excluir em lote:", e);
             setFeedback({ open: true, message: 'Erro ao excluir itens em lote.', severity: 'error' });
@@ -1463,12 +1539,7 @@ function CalendarioCronograma({ userInfo }) {
                             onEditAula={(aula) => { setAulaParaAcao(aula); setIsEditModalOpen(true); }}
                             onDeleteAula={handleExcluirAulaComDesfazer}
                             onEditEvento={(evento) => { setEventoParaAcao(evento); setIsEventModalOpen(true); }}
-                            onDeleteEvento={async (evento) => {
-                                if (window.confirm("Deseja realmente excluir este evento?")) {
-                                    await supabase.from('eventos_manutencao').delete().eq('id', evento.id);
-                                    fetchDados();
-                                }
-                            }}
+                            onDeleteEvento={handleExcluirEventoComDesfazer}
                             onCelulaClick={({ labId, labNome, horario, ocupado }) => {
                                 if (ocupado) return;
                                 // Apenas coordenadores agendam direto clicando na grade.
@@ -1532,6 +1603,7 @@ function CalendarioCronograma({ userInfo }) {
                                     setIsDeleteModalOpen={setIsDeleteModalOpen}
                                     setIsAddModalOpen={setIsAddModalOpen}
                                     handleExcluirAulaComDesfazer={handleExcluirAulaComDesfazer}
+                                    handleExcluirEventoComDesfazer={handleExcluirEventoComDesfazer}
                                     isSelectionMode={isSelectionMode}
                                     selectedAulasIds={selectedAulasIds}
                                     setSelectedAulasIds={setSelectedAulasIds}
