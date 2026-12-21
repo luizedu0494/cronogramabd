@@ -99,11 +99,79 @@ const ServiceWorkerNavigationListener = () => {
 };
 const HideOnKiosk = ({ children }) => {
     const { pathname } = useLocation();
-    if (pathname.startsWith('/painel')) return null;
+    if (pathname.startsWith('/painel') || pathname.startsWith('/status')) return null;
     return children;
 };
 
-const MainLayout = () => (<Container component="main" id="main-content" tabIndex={-1} maxWidth="xl" sx={{ mt: { xs: 1.5, sm: 4 }, mb: { xs: 8, sm: 4 }, px: { xs: 1.5, sm: 3 }, '&:focus': { outline: 'none' } }}><Outlet /></Container>);
+const MobileBottomNav = ({ role, pendingProposalsCount }) => {
+    const { pathname } = useLocation();
+    const navigate = useNavigate();
+
+    const itens = role === 'visualizador'
+        ? [
+            { label: 'Calendário', to: '/calendario', icon: <Calendar size={18} /> },
+            { label: 'Livres', to: '/consulta-disponibilidade', icon: <Search size={18} /> },
+            { label: 'Baixar', to: '/download-cronograma', icon: <Download size={18} /> },
+            { label: 'Ajuda', to: '/ajuda', icon: <HelpCircle size={18} /> },
+        ]
+        : role === 'tecnico'
+            ? [
+                { label: 'Início', to: '/', icon: <LayoutDashboard size={18} /> },
+                { label: 'Meu Dia', to: '/meu-dia', icon: <ListTodo size={18} /> },
+                { label: 'Calendário', to: '/calendario', icon: <Calendar size={18} /> },
+                { label: 'Propor', to: '/propor-aula', icon: <PlusCircle size={18} /> },
+            ]
+            : [
+                { label: 'Início', to: '/', icon: <LayoutDashboard size={18} /> },
+                { label: 'Calendário', to: '/calendario', icon: <Calendar size={18} /> },
+                {
+                    label: 'Aprovações',
+                    to: '/gerenciar-aprovacoes',
+                    icon: (
+                        <Badge badgeContent={pendingProposalsCount} color="error">
+                            <ThumbsUp size={18} />
+                        </Badge>
+                    ),
+                },
+                { label: 'Agendar', to: '/propor-aula', icon: <PlusCircle size={18} /> },
+            ];
+
+    const valorAtual = itens.findIndex((i) => i.to === pathname);
+
+    return (
+        <Paper
+            elevation={8}
+            sx={{
+                position: 'fixed',
+                bottom: 0,
+                left: 0,
+                right: 0,
+                zIndex: 1100,
+                borderTop: '1px solid',
+                borderColor: 'divider',
+            }}
+        >
+            <BottomNavigation
+                showLabels
+                value={valorAtual >= 0 ? valorAtual : false}
+                onChange={(_, idx) => {
+                    if (itens[idx]) navigate(itens[idx].to);
+                }}
+            >
+                {itens.map((item) => (
+                    <BottomNavigationAction
+                        key={item.to}
+                        label={item.label}
+                        icon={item.icon}
+                        sx={{ minWidth: 0, minHeight: 56 }}
+                    />
+                ))}
+            </BottomNavigation>
+        </Paper>
+    );
+};
+
+const MainLayout = () => (<Container component="main" id="main-content" tabIndex={-1} maxWidth="xl" sx={{ mt: { xs: 1.5, sm: 4 }, mb: { xs: 10, sm: 4 }, px: { xs: 1.5, sm: 3 }, '&:focus': { outline: 'none' } }}><Outlet /></Container>);
 const LoginScreen = ({ emailInput, setEmailInput, passwordInput, setPasswordInput, handleDirectLogin, handleGoogleLogin, handleForgotPassword, handlePublicGuestAccess, isLoggingIn, isRegistering, setIsRegistering, nameInput, setNameInput }) => {
     const [showPassword, setShowPassword] = useState(false);
 
@@ -1311,6 +1379,11 @@ function App() {
                         </Routes>
                     </Suspense>
                     <Snackbar open={openSnackbar} autoHideDuration={6000} onClose={handleCloseSnackbar}><Alert onClose={handleCloseSnackbar} severity={snackbarSeverity}>{snackbarMessage}</Alert></Snackbar>
+                    {user && !approvalPending && isMobile && (
+                        <HideOnKiosk>
+                            <MobileBottomNav role={role} pendingProposalsCount={pendingProposalsCount} />
+                        </HideOnKiosk>
+                    )}
                     <PromptInstalacaoPWA />
                     <ServiceWorkerNavigationListener />
                 </LocalizationProvider>
