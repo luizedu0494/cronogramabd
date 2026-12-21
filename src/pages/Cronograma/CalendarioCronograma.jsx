@@ -171,6 +171,26 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
                     </>
                 )}
 
+                <Tooltip
+                    arrow
+                    enterDelay={450}
+                    disableHoverListener={isMobile || isSelectionMode}
+                    title={
+                        <Box sx={{ p: 0.5 }}>
+                            <Typography variant="caption" fontWeight={700} display="block">
+                                {aula.title || 'Sem Título'}
+                            </Typography>
+                            <Typography variant="caption" display="block">
+                                🧪 {aula.laboratorio} · ⏰ {aula.horario}
+                            </Typography>
+                            {aula.cursos?.length > 0 && (
+                                <Typography variant="caption" display="block">
+                                    🎓 {aula.cursos.join(', ')}
+                                </Typography>
+                            )}
+                        </Box>
+                    }
+                >
                 <Box onClick={handleCardClick} sx={{ p: 1.5, pl: isSelectionMode ? 5 : 1.5, cursor: 'pointer' }}>
                     {/* Badge de pendente para o coordenador */}
                     {aula.status === 'pendente' && (
@@ -312,6 +332,7 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
                         </Collapse>
                     )}
                 </Box>
+                </Tooltip>
             </Paper>
 
             {/* Bottom Drawer — mobile */}

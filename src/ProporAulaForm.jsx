@@ -1434,6 +1434,42 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                     </Grid>
                                 </Grid>
 
+                                {/* Contexto rápido do dia no laboratório selecionado (Q18) */}
+                                {formData.dataInicio && dayjs(formData.dataInicio).isValid() && (() => {
+                                    const labsSel = formData.dynamicLabs.flatMap(l => l.laboratorios).filter(Boolean);
+                                    if (labsSel.length === 0) return null;
+                                    const dataStr = dayjs(formData.dataInicio).format('YYYY-MM-DD');
+                                    const ocupadasNoDia = aulasDoMesState.filter((a) => {
+                                        const dStr = toDataLocal(a.dataInicio);
+                                        const labA = a.laboratorioSelecionado || a.laboratorio;
+                                        return dStr === dataStr && labsSel.includes(labA) && ['aprovada', 'pendente'].includes(a.status || 'aprovada');
+                                    });
+                                    return (
+                                        <Box sx={{ mt: 2, p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: 'action.hover' }}>
+                                            <Typography variant="caption" fontWeight={700} color="text.secondary" display="block" sx={{ mb: 0.8 }}>
+                                                🗓️ Contexto de {dayjs(formData.dataInicio).format('DD/MM/YYYY')} em {labsSel.join(', ')}:
+                                            </Typography>
+                                            {ocupadasNoDia.length === 0 ? (
+                                                <Typography variant="caption" color="success.main" fontWeight={600}>
+                                                    ✅ Nenhum agendamento registrado neste dia.
+                                                </Typography>
+                                            ) : (
+                                                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.8 }}>
+                                                    {ocupadasNoDia.map((a, idx) => (
+                                                        <Chip
+                                                            key={a.id || idx}
+                                                            size="small"
+                                                            color={a.status === 'pendente' ? 'warning' : 'default'}
+                                                            variant="outlined"
+                                                            label={`${Array.isArray(a.horarioSlotString) ? a.horarioSlotString.join(',') : (a.horarioSlotString || a.horarioSlot || '')} • ${a.assunto || 'Ocupado'}`}
+                                                        />
+                                                    ))}
+                                                </Box>
+                                            )}
+                                        </Box>
+                                    );
+                                })()}
+
                                 {/* Grade de Disponibilidade Informativa / Auxiliar */}
                                 {formData.dataInicio && dayjs(formData.dataInicio).isValid() && (
                                     <Accordion sx={{ mt: 3 }} expanded={gradeAberta} onChange={() => setGradeAberta(!gradeAberta)}>

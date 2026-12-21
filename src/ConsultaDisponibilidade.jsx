@@ -66,6 +66,7 @@ export default function ConsultaDisponibilidade() {
     }
   }, [searchParams]);
   const [apenasLivres, setApenasLivres] = useState(false);
+  const [blocosConsecutivos, setBlocosConsecutivos] = useState(1);
   const [consultaRealizada, setConsultaRealizada] = useState(false);
   const [expandedCards, setExpandedCards] = useState({});
 
@@ -169,23 +170,47 @@ export default function ConsultaDisponibilidade() {
     setConsultaRealizada(true);
   };
 
+  const resultadosFiltrados = useMemo(() => {
+    if (blocosConsecutivos <= 1) return resultados;
+    const ordemBlocos = BLOCOS_HORARIO.map((b) => b.value);
+    return resultados.filter((res) => {
+      const porLab = {};
+      res.slotsStatus.forEach((s) => {
+        if (!porLab[s.laboratorio]) porLab[s.laboratorio] = new Set();
+        if (s.livre) porLab[s.laboratorio].add(s.horario);
+      });
+      return Object.values(porLab).some((livresSet) => {
+        let seq = 0;
+        for (const h of ordemBlocos) {
+          if (livresSet.has(h)) {
+            seq += 1;
+            if (seq >= blocosConsecutivos) return true;
+          } else {
+            seq = 0;
+          }
+        }
+        return false;
+      });
+    });
+  }, [resultados, blocosConsecutivos]);
+
   // Agrupamento por Mês
   const resultadosAgrupadosPorMes = useMemo(() => {
     const grupos = {};
-    resultados.forEach(res => {
+    resultadosFiltrados.forEach(res => {
       const mesChave = dayjs(res.data).format('MMMM [de] YYYY').toUpperCase();
       if (!grupos[mesChave]) grupos[mesChave] = [];
       grupos[mesChave].push(res);
     });
     return grupos;
-  }, [resultados]);
+  }, [resultadosFiltrados]);
 
   const estatisticas = useMemo(() => {
-    const livres = resultados.filter(r => r.status === 'livre').length;
-    const parciais = resultados.filter(r => r.status === 'parcial').length;
-    const ocupadas = resultados.filter(r => r.status === 'ocupado').length;
-    return { livres, parciais, ocupadas, total: resultados.length };
-  }, [resultados]);
+    const livres = resultadosFiltrados.filter(r => r.status === 'livre').length;
+    const parciais = resultadosFiltrados.filter(r => r.status === 'parcial').length;
+    const ocupadas = resultadosFiltrados.filter(r => r.status === 'ocupado').length;
+    return { livres, parciais, ocupadas, total: resultadosFiltrados.length };
+  }, [resultadosFiltrados]);
 
   // Exportações
   const handleCopiarLista = () => {
@@ -371,6 +396,23 @@ export default function ConsultaDisponibilidade() {
                   }
                   label="Mostrar apenas datas onde TODOS os labs e horários estão livres"
                 />
+                <Box mt={1}>
+                  <Typography variant="caption" fontWeight="bold" display="block" mb={0.5}>
+                    Encontrar blocos consecutivos livres:
+                  </Typography>
+                  <Box display="flex" gap={0.8}>
+                    {[1, 2, 3].map((n) => (
+                      <Chip
+                        key={n}
+                        size="small"
+                        label={n === 1 ? 'Qualquer (1+)' : `${n} seguidos`}
+                        color={blocosConsecutivos === n ? 'primary' : 'default'}
+                        variant={blocosConsecutivos === n ? 'filled' : 'outlined'}
+                        onClick={() => setBlocosConsecutivos(n)}
+                      />
+                    ))}
+                  </Box>
+                </Box>
               </Grid>
 
               <Grid item xs={12}><Divider /></Grid>
