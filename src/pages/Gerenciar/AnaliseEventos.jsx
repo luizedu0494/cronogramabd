@@ -28,7 +28,7 @@ const EVENT_COLORS = {
 const PIE_CHART_COLORS = ['#ef5350', '#ffa726', '#42a5f5', '#ab47bc', '#78909c', '#26c6da', '#66bb6a'];
 
 function AnaliseEventos() {
-    const { laboratorios } = useLaboratorios();
+    const { todos: laboratorios = [] } = useLaboratorios();
     const [eventos, setEventos] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);

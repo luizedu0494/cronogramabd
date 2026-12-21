@@ -7,7 +7,7 @@ import { BLOCOS_HORARIO } from '../constants/horarios';
 import { predictionService } from '../services/predictionService';
 
 export default function HeatmapOcupacao({ aulas = [] }) {
-  const { laboratorios } = useLaboratorios();
+  const { ativos: laboratorios = [] } = useLaboratorios();
   // Matriz de ocupação: Lab x Bloco de Horário
   const { matrizOcupacao, previsaoDemanda, horariosPico } = useMemo(() => {
     const matriz = {};

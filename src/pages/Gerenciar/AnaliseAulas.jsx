@@ -43,7 +43,7 @@ ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend,
 const PIE_CHART_COLORS = ['#42a5f5', '#ab47bc', '#ffa726', '#66bb6a', '#ef5350', '#26c6da', '#78909c'];
 
 function AnaliseAulas() {
-    const { laboratorios } = useLaboratorios();
+    const { todos: laboratorios = [] } = useLaboratorios();
     const [propostas, setPropostas] = useState([]);
     const [aulas, setAulas] = useState([]);
     const [loading, setLoading] = useState(true);
