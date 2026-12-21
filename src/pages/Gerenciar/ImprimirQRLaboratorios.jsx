@@ -21,8 +21,11 @@ import QrCode2Icon from '@mui/icons-material/QrCode2';
 import TvIcon from '@mui/icons-material/Tv';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+import RefreshIcon from '@mui/icons-material/Refresh';
 import QRCode from 'qrcode';
 import { toast } from 'sonner';
+import dayjs from 'dayjs';
+import { supabase } from '../../supabaseConfig';
 import { useLaboratorios } from '../../hooks/useLaboratorios';
 import cesmacLogo from '../../assets/images/cesmac-logo.png';
 
@@ -54,6 +57,37 @@ export default function ImprimirQRLaboratorios() {
   const [incluirQrSetor, setIncluirQrSetor] = useState(true);
   const [qrs, setQrs] = useState({});
   const [qrSetorUrl, setQrSetorUrl] = useState('');
+  const [tvsOnline, setTvsOnline] = useState([]);
+
+  useEffect(() => {
+    const carregarHeartbeats = async () => {
+      try {
+        const { data } = await supabase
+          .from('painel_heartbeat')
+          .select('id, rotulo, visto_em')
+          .order('visto_em', { ascending: false })
+          .limit(20);
+        setTvsOnline(data || []);
+      } catch {
+        // Ignora se tabela ainda não existir
+      }
+    };
+    carregarHeartbeats();
+    const t = setInterval(carregarHeartbeats, 30_000);
+    return () => clearInterval(t);
+  }, []);
+
+  const recarregarTvsRemoto = async () => {
+    try {
+      const ch = supabase.channel('painel_cmd');
+      await ch.subscribe();
+      await ch.send({ type: 'broadcast', event: 'recarregar', payload: {} });
+      toast.success('Sinal de recarga enviado para todas as TVs conectadas.');
+      setTimeout(() => supabase.removeChannel(ch), 1000);
+    } catch {
+      toast.error('Não foi possível enviar o sinal de recarga.');
+    }
+  };
 
   const labsAtivos = useMemo(
     () =>
@@ -259,8 +293,46 @@ export default function ImprimirQRLaboratorios() {
             >
               Abrir Painel TV
             </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              color="warning"
+              startIcon={<RefreshIcon />}
+              onClick={recarregarTvsRemoto}
+            >
+              Recarregar TVs
+            </Button>
           </Box>
         </Box>
+
+        {tvsOnline.length > 0 && (
+          <Box sx={{ mt: 1.5, display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
+            <Typography variant="caption" color="text.secondary" fontWeight={700}>
+              TVs online:
+            </Typography>
+            {tvsOnline.map((tv) => {
+              const seg = Math.max(0, dayjs().diff(dayjs(tv.visto_em), 'second'));
+              const recente = seg <= 120;
+              const tempo = seg < 60 ? `${seg}s` : `${Math.floor(seg / 60)} min`;
+              return (
+                <Typography
+                  key={tv.id}
+                  variant="caption"
+                  sx={{
+                    px: 1,
+                    py: 0.25,
+                    borderRadius: 1,
+                    border: '1px solid',
+                    borderColor: recente ? 'success.main' : 'warning.main',
+                    color: recente ? 'success.main' : 'warning.main',
+                  }}
+                >
+                  {tv.rotulo} · há {tempo} {recente ? '✅' : '⚠️'}
+                </Typography>
+              );
+            })}
+          </Box>
+        )}
       </Paper>
 
       {isLoading ? (

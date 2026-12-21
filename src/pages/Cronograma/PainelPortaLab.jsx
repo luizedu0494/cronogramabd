@@ -47,15 +47,27 @@ export default function PainelPortaLab() {
   const [agora, setAgora] = useState(() => dayjs());
   const [ultimaAtualizacao, setUltimaAtualizacao] = useState(() => dayjs());
   const [falhaAtualizacao, setFalhaAtualizacao] = useState(false);
-  const [aulasHoje, setAulasHoje] = useState([]);
-  const [eventosHoje, setEventosHoje] = useState([]);
+  const [aulasBrutas, setAulasBrutas] = useState([]);
+  const [eventosBrutos, setEventosBrutos] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const debounceRef = useRef(null);
+  const labsAtivosRef = useRef(labsAtivos);
+  labsAtivosRef.current = labsAtivos;
+
+  const labsExibicao = useMemo(() => {
+    if (!isCorredor) return labsAtivos;
+    const comMovimento = labsAtivos.filter(
+      (l) =>
+        aulasBrutas.some((a) => a.laboratorio === l.name) ||
+        eventosBrutos.some((ev) => ev.laboratorio === l.name)
+    );
+    return comMovimento.length > 0 ? comMovimento : labsAtivos;
+  }, [isCorredor, labsAtivos, aulasBrutas, eventosBrutos]);
 
   const labInfo = useMemo(() => {
-    if (isCorredor) return labsAtivos[corredorIdx % Math.max(labsAtivos.length, 1)] || null;
+    if (isCorredor) return labsExibicao[corredorIdx % Math.max(labsExibicao.length, 1)] || null;
     const alvo = decodeURIComponent(labId || '').toLowerCase();
     return (todosLabs || []).find(
       (l) =>
@@ -63,25 +75,45 @@ export default function PainelPortaLab() {
         String(l.dbId) === alvo ||
         l.name.toLowerCase() === alvo
     );
-  }, [isCorredor, labsAtivos, corredorIdx, todosLabs, labId]);
+  }, [isCorredor, labsExibicao, corredorIdx, todosLabs, labId]);
 
   const labNome = labInfo?.name || (isCorredor ? '' : decodeURIComponent(labId || ''));
 
+  const aulasHoje = useMemo(
+    () => (labNome ? aulasBrutas.filter((a) => a.laboratorio === labNome) : []),
+    [aulasBrutas, labNome]
+  );
+
+  const eventosHoje = useMemo(
+    () =>
+      labNome
+        ? eventosBrutos.filter((ev) => !ev.laboratorio || ev.laboratorio === 'Todos' || ev.laboratorio === labNome)
+        : [],
+    [eventosBrutos, labNome]
+  );
+
   const carregarAgendaDia = useCallback(async () => {
-    if (!labNome) return;
     const inicioDia = dayjs().startOf('day').toISOString();
     const fimDia = dayjs().endOf('day').toISOString();
+    const nomesCorredor = labsAtivosRef.current.map((l) => l.name).filter(Boolean);
+    if (isCorredor && nomesCorredor.length === 0) return;
+    if (!isCorredor && !labNome) return;
 
     try {
+      let aulasQuery = supabase
+        .from('aulas')
+        .select('id, assunto, laboratorio, horario_slot, data_inicio, data_fim, is_revisao, is_prova')
+        .eq('status', 'aprovada')
+        .gte('data_inicio', inicioDia)
+        .lte('data_inicio', fimDia)
+        .order('data_inicio', { ascending: true });
+
+      aulasQuery = isCorredor
+        ? aulasQuery.in('laboratorio', nomesCorredor)
+        : aulasQuery.eq('laboratorio', labNome);
+
       const [{ data: aulasData, error: aErr }, { data: eventosData, error: eErr }] = await Promise.all([
-        supabase
-          .from('aulas')
-          .select('id, assunto, laboratorio, horario_slot, data_inicio, data_fim, is_revisao, is_prova')
-          .eq('status', 'aprovada')
-          .eq('laboratorio', labNome)
-          .gte('data_inicio', inicioDia)
-          .lte('data_inicio', fimDia)
-          .order('data_inicio', { ascending: true }),
+        aulasQuery,
         supabase
           .from('eventos_manutencao')
           .select('id, titulo, tipo, laboratorio, data_inicio, data_fim')
@@ -91,20 +123,30 @@ export default function PainelPortaLab() {
 
       if (aErr || eErr) throw aErr || eErr;
 
-      setAulasHoje(aulasData || []);
-      setEventosHoje(
-        (eventosData || []).filter(
-          (ev) => !ev.laboratorio || ev.laboratorio === 'Todos' || ev.laboratorio === labNome
-        )
-      );
+      setAulasBrutas(aulasData || []);
+      setEventosBrutos(eventosData || []);
 
       if (isCorredor) {
-        const { data: avisosData } = await supabase
+        const agoraIso = new Date().toISOString();
+        let { data: avisosData, error: avErr } = await supabase
           .from('avisos')
-          .select('id, titulo, mensagem, prioridade, ativo, criado_em')
+          .select('id, titulo, mensagem, prioridade, ativo, exibir_tv, expira_em, criado_em')
+          .eq('ativo', true)
+          .eq('exibir_tv', true)
+          .or(`expira_em.is.null,expira_em.gt.${agoraIso}`)
           .order('criado_em', { ascending: false })
-          .limit(10);
-        const ativos = (avisosData || []).filter((av) => av.ativo !== false);
+          .limit(20);
+
+        if (avErr) {
+          const fallback = await supabase
+            .from('avisos')
+            .select('id, titulo, mensagem, prioridade, ativo, criado_em')
+            .order('criado_em', { ascending: false })
+            .limit(10);
+          avisosData = (fallback.data || []).filter((av) => av.ativo !== false);
+        }
+
+        const ativos = avisosData || [];
         const peso = { urgente: 4, alta: 3, importante: 3, media: 2, normal: 1 };
         ativos.sort((a, b) => (peso[(b.prioridade || 'normal').toLowerCase()] || 1) - (peso[(a.prioridade || 'normal').toLowerCase()] || 1));
         setAvisoCorredor(ativos[0] || null);
@@ -118,7 +160,7 @@ export default function PainelPortaLab() {
     } finally {
       setCarregando(false);
     }
-  }, [labNome, isCorredor]);
+  }, [isCorredor, labNome]);
 
   const agendarRefresh = useCallback(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -128,20 +170,21 @@ export default function PainelPortaLab() {
   }, [carregarAgendaDia]);
 
   useEffect(() => {
-    if (!isCorredor || pausado || labsAtivos.length <= 1) return undefined;
+    if (!isCorredor || pausado || labsExibicao.length <= 1) return undefined;
     const rotacao = setInterval(() => {
-      setCorredorIdx((prev) => (prev + 1) % labsAtivos.length);
+      setCorredorIdx((prev) => (prev + 1) % labsExibicao.length);
     }, 15_000);
     return () => clearInterval(rotacao);
-  }, [isCorredor, pausado, labsAtivos.length]);
+  }, [isCorredor, pausado, labsExibicao.length]);
 
   useEffect(() => {
     carregarAgendaDia();
     const timer = setInterval(() => setAgora(dayjs()), 30_000);
     const refresh = setInterval(carregarAgendaDia, 120_000);
 
+    const canalNome = isCorredor ? 'painel_corredor' : `painel_lab_${labNome}`;
     const channel = supabase
-      .channel(`painel_lab_${isCorredor ? 'corredor' : labNome}`)
+      .channel(canalNome)
       .on(
         'postgres_changes',
         isCorredor
@@ -156,14 +199,20 @@ export default function PainelPortaLab() {
           : { event: '*', schema: 'public', table: 'eventos_manutencao', filter: `laboratorio=eq.${labNome}` },
         (payload) => {
           if (isCorredor && payload?.new?.laboratorio) {
-            const idxEmerg = labsAtivos.findIndex((l) => l.name === payload.new.laboratorio);
+            const idxEmerg = labsAtivosRef.current.findIndex((l) => l.name === payload.new.laboratorio);
             if (idxEmerg >= 0) setCorredorIdx(idxEmerg);
           }
           agendarRefresh();
         }
       );
 
-    if (!isCorredor) {
+    if (isCorredor) {
+      channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'avisos' },
+        agendarRefresh
+      );
+    } else {
       channel.on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'eventos_manutencao', filter: 'laboratorio=eq.Todos' },
@@ -179,7 +228,33 @@ export default function PainelPortaLab() {
       if (debounceRef.current) clearTimeout(debounceRef.current);
       supabase.removeChannel(channel);
     };
-  }, [labNome, isCorredor, labsAtivos, carregarAgendaDia, agendarRefresh]);
+  }, [isCorredor, isCorredor ? '' : labNome, carregarAgendaDia, agendarRefresh]);
+
+  // Q59 Heartbeat + Q60 Recarga remota
+  useEffect(() => {
+    const hbId = isCorredor
+      ? `corredor:${tipoFiltroUrl || 'geral'}`
+      : `lab:${decodeURIComponent(labId || '')}`;
+    const hbRotulo = isCorredor
+      ? `Corredor (${tipoFiltroUrl || 'Geral'})`
+      : `Porta ${labNome || decodeURIComponent(labId || '')}`;
+
+    const enviarHeartbeat = () => {
+      supabase.rpc('registrar_heartbeat', { p_id: hbId, p_rotulo: hbRotulo }).then(() => {}).catch(() => {});
+    };
+    enviarHeartbeat();
+    const hbTimer = setInterval(enviarHeartbeat, 60_000);
+
+    const cmdChannel = supabase
+      .channel('painel_cmd')
+      .on('broadcast', { event: 'recarregar' }, () => window.location.reload())
+      .subscribe();
+
+    return () => {
+      clearInterval(hbTimer);
+      supabase.removeChannel(cmdChannel);
+    };
+  }, [isCorredor, tipoFiltroUrl, labId, labNome]);
 
   // Sincronizar ícone de tela cheia ao sair via ESC e recarga automática às 05:00
   useEffect(() => {
@@ -286,7 +361,7 @@ export default function PainelPortaLab() {
             <Box>
               <Typography variant="h4" fontWeight={800} sx={{ color: '#4AADE8' }}>
                 {isCorredor
-                  ? `${labNome || 'Painel Geral'} (${(corredorIdx % Math.max(labsAtivos.length, 1)) + 1}/${Math.max(labsAtivos.length, 1)})`
+                  ? `${labNome || 'Painel Geral'} (${(corredorIdx % Math.max(labsExibicao.length, 1)) + 1}/${Math.max(labsExibicao.length, 1)})`
                   : (labNome || 'Laboratório')}
               </Typography>
               <Typography variant="body1" sx={{ color: '#A0AEC0', textTransform: 'capitalize' }}>
@@ -316,12 +391,12 @@ export default function PainelPortaLab() {
               label={`Atualizado às ${ultimaAtualizacao.format('HH:mm')}`}
               sx={{ color: '#E8EDF5', bgcolor: desatualizado ? undefined : 'rgba(255,255,255,0.08)' }}
             />
-            {isCorredor && labsAtivos.length > 1 && (
+            {isCorredor && labsExibicao.length > 1 && (
               <Stack direction="row" spacing={0.5} alignItems="center">
                 <Tooltip title="Laboratório anterior">
                   <IconButton
                     size="small"
-                    onClick={() => setCorredorIdx((prev) => (prev - 1 + labsAtivos.length) % labsAtivos.length)}
+                    onClick={() => setCorredorIdx((prev) => (prev - 1 + labsExibicao.length) % labsExibicao.length)}
                     sx={{ color: '#E8EDF5' }}
                   >
                     <ChevronLeftIcon />
@@ -339,7 +414,7 @@ export default function PainelPortaLab() {
                 <Tooltip title="Próximo laboratório">
                   <IconButton
                     size="small"
-                    onClick={() => setCorredorIdx((prev) => (prev + 1) % labsAtivos.length)}
+                    onClick={() => setCorredorIdx((prev) => (prev + 1) % labsExibicao.length)}
                     sx={{ color: '#E8EDF5' }}
                   >
                     <ChevronRightIcon />
