@@ -69,7 +69,8 @@ Percebendo essa necessidade real, desenvolvi e apliquei o **CronoLab** diretamen
 | **Área do Técnico** | `/minhas-propostas`, `/minhas-designacoes`, `/revisoes` | Técnico | Acompanhamento de propostas enviadas, escalas designadas e revisões |
 | **Comunicação & Apoio** | `/avisos`, `/download-cronograma`, `/ajuda`, `/perfil` | Autenticados (`avisos`/`download`/`ajuda` públicos) | Mural de avisos, exportação PDF/Excel/iCal, FAQ e preferências/perfil |
 | **Gestão › Aprovações** | `/gerenciar-aprovacoes` | Coordenador | Aprovar ou rejeitar propostas pendentes com resolução de conflitos |
-| **Gestão › Cadastros & Operação** | `/gerenciar-laboratorios`, `/gerenciar-professores`, `/gerenciar-usuarios`, `/gerenciar-eventos-avancado`, `/gerenciar-periodos`, `/gerenciar-avisos` | Coordenador | Gestão dinâmica de laboratórios, professores, usuários, eventos, períodos bloqueados e avisos |
+| **Painéis de TV (Kiosk)** | `/painel`, `/painel/lab/:labId` | Público (TVs/Totens) | Painel geral do corredor (rodízio 15s + avisos) e painel da porta do laboratório com QR Code |
+| **Gestão › Cadastros & Operação** | `/gerenciar-laboratorios`, `/gerenciar/qr-laboratorios`, `/gerenciar-professores`, `/gerenciar-usuarios`, `/gerenciar-eventos-avancado`, `/gerenciar-periodos`, `/gerenciar-avisos` | Coordenador | Gestão dinâmica de laboratórios, impressão de QR Codes em A4, professores, usuários, eventos, períodos bloqueados e avisos |
 | **Gestão › Análises & Sistema** | `/analise-aulas`, `/analise-eventos`, `/importar-cronograma-externo`, `/verificar-integridade`, `/backup-sistema` | Coordenador | Análises estatísticas, importação inteligente (Excel/Word/IA), integridade e backup |
 
 ---
@@ -135,7 +136,10 @@ Percebendo essa necessidade real, desenvolvi e apliquei o **CronoLab** diretamen
 - **Notificações Ampliadas & Lembretes**: Triggers no banco (`trg_notificar_aulas`, `trg_notificar_eventos`) com registro de *antes → depois*, chave anti-duplicidade (`dedupe_key`), `tag` única anti-sobreposição no Web Push, deduplicação no desktop, limpeza automática de tokens inválidos (`404`/`410`/`DeviceNotRegistered`), lembretes automáticos ~1h antes das aulas via `pg_cron` e tela de preferências no Perfil (`receber_in_app`, `receber_push`, categorias e horário silencioso).
 - **CI Automatizado (GitHub Actions)**: Workflow em [.github/workflows/ci.yml](./.github/workflows/ci.yml) executando `npx vitest run` e `npm run build` em Node 22 a cada `push` ou `pull_request` para `main`.
 - **Command Palette (`Ctrl + K` / `Cmd + K`)** e **Assistente IA** integrado aos laboratórios e professores ativos do banco.
-- **Importação & Exportação**: Planilhas Excel (`.xlsx`), Word (`.docx`), PDF, Excel e iCal (`.ics`).
+- **Importação & Exportação**: Planilhas Excel (`.xlsx`), Word (`.docx`), PDF, Excel e assinatura de calendário iCal (`.ics` / `webcal://` via Edge Function `calendario-ics` com dobra UTF-8 RFC 5545 e filtro `?curso=`, `?lab=`, `?turno=`).
+- **Modo Kiosk & QR Codes em Lote**: Painel da porta (`/painel/lab/:labId`) e painel geral do corredor (`/painel`) com rodízio de 15s, barra de avisos prioritários, Realtime filtrado, Wake Lock, tela cheia sincronizada e recarga diária às 05:00; página `/gerenciar/qr-laboratorios` para impressão em A4.
+- **Qualidade de Vida no Calendário & Aprovações**: Visões salvas em `localStorage`, legenda recolhível, link direto para aula (`?date=&aula=`), desfazer exclusão via lixeira segura no banco (`aulas_lixeira` / `restaurar_aula_da_lixeira`), atalhos de teclado (`J`/`K`/`A`/`R`/`?` em Aprovações com rolagem automática) e compartilhamento via WhatsApp.
+- **PWA & Acessibilidade**: Atalhos no ícone do app (`manifest.json`), selo numérico de pendências (`setAppBadge`), aviso de nova versão do Service Worker (`SKIP_WAITING`), skip-link *"Pular para o conteúdo"* (`<main>`), lista branca de cache offline e opção no Perfil para desativar atalhos de 1 tecla.
 
 ---
 
@@ -154,7 +158,7 @@ Percebendo essa necessidade real, desenvolvi e apliquei o **CronoLab** diretamen
 
 O projeto conta com controles técnicos de segurança e artefatos de governança alinhados à **LGPD (Lei nº 13.709/2018)** e às resoluções da ANPD:
 
-- **Autenticação & Controle de Acesso (RLS)**: Sessão real via Supabase Auth (sem fallback local em `localStorage`) e políticas de menor privilégio com suporte a `current_user_uid()` e proteção de dados nominais para visitantes em [20261218100000_remediacao_seguranca_e_logica.sql](./supabase/migrations/20261218100000_remediacao_seguranca_e_logica.sql), [20261218110000_privacidade_anon_e_lote.sql](./supabase/migrations/20261218110000_privacidade_anon_e_lote.sql) e [20261218120000_notificacoes_preferencias_desacopladas.sql](./supabase/migrations/20261218120000_notificacoes_preferencias_desacopladas.sql).
+- **Autenticação & Controle de Acesso (RLS)**: Sessão real via Supabase Auth (sem fallback local em `localStorage`) e políticas de menor privilégio com suporte a `current_user_uid()`, lixeira segura (`aulas_lixeira` e `restaurar_aula_da_lixeira`) e proteção de dados nominais para visitantes em [20261218100000_remediacao_seguranca_e_logica.sql](./supabase/migrations/20261218100000_remediacao_seguranca_e_logica.sql), [20261218110000_privacidade_anon_e_lote.sql](./supabase/migrations/20261218110000_privacidade_anon_e_lote.sql), [20261218120000_notificacoes_preferencias_desacopladas.sql](./supabase/migrations/20261218120000_notificacoes_preferencias_desacopladas.sql) e [20261218180000_seguranca_lixeira_e_preparo.sql](./supabase/migrations/20261218180000_seguranca_lixeira_e_preparo.sql).
 - **Proteção de Endpoints Serverless (`/api/*` e Edge Functions)**:
   - Proxy de IA ([api/groq.js](./api/groq.js)) exige sessão autenticada do Supabase (`Bearer` token), CORS restrito por origem (`ALLOWED_ORIGIN`) e chave `GROQ_API_KEY` isolada apenas no servidor (sem prefixo `VITE_`).
   - Webhooks ([api/telegram-webhook.js](./api/telegram-webhook.js), [api/send-notification.js](./api/send-notification.js) e [despachar-notificacao](./supabase/functions/despachar-notificacao/index.ts)) utilizam segredos obrigatórios com comparação em tempo constante e escape HTML.
