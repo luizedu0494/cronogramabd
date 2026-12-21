@@ -14,6 +14,21 @@ export default class ErrorBoundary extends React.Component {
     };
   }
 
+  componentDidMount() {
+    this._onHashChange = () => {
+      if (this.state.hasError) {
+        this.setState({ hasError: false, errorMessage: '' });
+      }
+    };
+    window.addEventListener('hashchange', this._onHashChange);
+  }
+
+  componentWillUnmount() {
+    if (this._onHashChange) {
+      window.removeEventListener('hashchange', this._onHashChange);
+    }
+  }
+
   componentDidCatch(error, info) {
     console.error('Erro capturado pelo ErrorBoundary:', error, info);
   }
@@ -45,20 +60,24 @@ export default class ErrorBoundary extends React.Component {
               Copiar Detalhes do Erro
             </Button>
           </Stack>
-          <Box
-            component="pre"
-            sx={{
-              mt: 3,
-              p: 1.5,
-              borderRadius: 1.5,
-              bgcolor: 'action.hover',
-              fontSize: '0.72rem',
-              textAlign: 'left',
-              overflowX: 'auto',
-              maxHeight: 140,
-            }}
-          >
-            {this.state.errorMessage.slice(0, 500)}
+          <Box component="details" sx={{ mt: 3, textAlign: 'left' }}>
+            <Box component="summary" sx={{ cursor: 'pointer', fontSize: '0.8rem', color: 'text.secondary' }}>
+              Detalhes técnicos
+            </Box>
+            <Box
+              component="pre"
+              sx={{
+                mt: 1,
+                p: 1.5,
+                borderRadius: 1.5,
+                bgcolor: 'action.hover',
+                fontSize: '0.72rem',
+                overflowX: 'auto',
+                maxHeight: 140,
+              }}
+            >
+              {this.state.errorMessage.slice(0, 500)}
+            </Box>
           </Box>
         </Paper>
       </Container>

@@ -864,12 +864,6 @@ function CalendarioCronograma({ userInfo }) {
     const handleExcluirAulaComDesfazer = async (aula) => {
         if (!aula?.id) return;
         try {
-            const [{ data: rawAula }, { data: rawCursos }, { data: rawTecnicos }] = await Promise.all([
-                supabase.from('aulas').select('*').eq('id', aula.id).maybeSingle(),
-                supabase.from('aula_cursos').select('curso').eq('aula_id', aula.id),
-                supabase.from('aula_tecnicos').select('tecnico_uid').eq('aula_id', aula.id),
-            ]);
-
             await registrarLogExclusao(aula, userInfo);
             const { error: delError } = await supabase.from('aulas').delete().eq('id', aula.id);
             if (delError) {
@@ -880,35 +874,20 @@ function CalendarioCronograma({ userInfo }) {
 
             toast(aula?.isRevisao ? 'Revisão excluída' : 'Aula excluída', {
                 duration: 8000,
-                action: rawAula
-                    ? {
-                        label: 'Desfazer',
-                        onClick: async () => {
-                            const cursosArr = (rawCursos || []).map((c) => c.curso).filter(Boolean);
-                            const tecsArr = (rawTecnicos || []).map((t) => t.tecnico_uid).filter(Boolean);
-                            const { error: rpcErr } = await supabase.rpc('restaurar_aula', {
-                                p_aula: rawAula,
-                                p_cursos: cursosArr,
-                                p_tecnicos: tecsArr,
-                            });
-                            if (rpcErr) {
-                                const { error: insErr } = await supabase.from('aulas').insert(rawAula);
-                                if (insErr) {
-                                    toast.error('Não foi possível restaurar a aula.');
-                                    return;
-                                }
-                                if (cursosArr.length > 0) {
-                                    await supabase.from('aula_cursos').insert(cursosArr.map((c) => ({ aula_id: rawAula.id, curso: c })));
-                                }
-                                if (tecsArr.length > 0) {
-                                    await supabase.from('aula_tecnicos').insert(tecsArr.map((t) => ({ aula_id: rawAula.id, tecnico_uid: t })));
-                                }
-                            }
-                            toast.success('Aula restaurada');
-                            fetchDados();
-                        },
-                    }
-                    : undefined,
+                action: {
+                    label: 'Desfazer',
+                    onClick: async () => {
+                        const { error: rpcErr } = await supabase.rpc('restaurar_aula_da_lixeira', {
+                            p_aula_id: aula.id,
+                        });
+                        if (rpcErr) {
+                            toast.error(rpcErr.message || 'Não foi possível restaurar a aula.');
+                            return;
+                        }
+                        toast.success('Aula restaurada');
+                        fetchDados();
+                    },
+                },
             });
         } catch (err) {
             console.error('Erro ao excluir aula:', err);
@@ -978,12 +957,9 @@ function CalendarioCronograma({ userInfo }) {
             const aulasIdsCopy = [...selectedAulasIds];
             const eventosIdsCopy = [...selectedEventosIds];
 
-            const [{ data: rawAulas }, { data: rawCursos }, { data: rawTecnicos }, { data: rawEventos }] = await Promise.all([
-                aulasIdsCopy.length > 0 ? supabase.from('aulas').select('*').in('id', aulasIdsCopy) : Promise.resolve({ data: [] }),
-                aulasIdsCopy.length > 0 ? supabase.from('aula_cursos').select('aula_id, curso').in('aula_id', aulasIdsCopy) : Promise.resolve({ data: [] }),
-                aulasIdsCopy.length > 0 ? supabase.from('aula_tecnicos').select('aula_id, tecnico_uid').in('aula_id', aulasIdsCopy) : Promise.resolve({ data: [] }),
-                eventosIdsCopy.length > 0 ? supabase.from('eventos_manutencao').select('*').in('id', eventosIdsCopy) : Promise.resolve({ data: [] }),
-            ]);
+            const { data: rawEventos } = eventosIdsCopy.length > 0
+                ? await supabase.from('eventos_manutencao').select('*').in('id', eventosIdsCopy)
+                : { data: [] };
 
             const aulasParaLog = aulas.filter(a => aulasIdsCopy.includes(a.id));
             for (const aula of aulasParaLog) {
@@ -1003,44 +979,30 @@ function CalendarioCronograma({ userInfo }) {
             setSelectedEventosIds([]);
             fetchDados();
 
-            const temBackup = (rawAulas?.length || 0) + (rawEventos?.length || 0) > 0;
             toast(`${total} item(ns) excluído(s)`, {
                 duration: 10000,
-                action: temBackup
-                    ? {
-                        label: 'Desfazer',
-                        onClick: async () => {
-                            try {
-                                if (rawAulas?.length > 0) {
-                                    for (const a of rawAulas) {
-                                        const cArr = (rawCursos || []).filter((c) => c.aula_id === a.id).map((c) => c.curso);
-                                        const tArr = (rawTecnicos || []).filter((t) => t.aula_id === a.id).map((t) => t.tecnico_uid);
-                                        const { error: rpcErr } = await supabase.rpc('restaurar_aula', {
-                                            p_aula: a,
-                                            p_cursos: cArr,
-                                            p_tecnicos: tArr,
-                                        });
-                                        if (rpcErr) {
-                                            const { error: insAulasErr } = await supabase.from('aulas').insert(a);
-                                            if (insAulasErr) throw insAulasErr;
-                                            if (cArr.length > 0) await supabase.from('aula_cursos').insert(cArr.map((c) => ({ aula_id: a.id, curso: c })));
-                                            if (tArr.length > 0) await supabase.from('aula_tecnicos').insert(tArr.map((t) => ({ aula_id: a.id, tecnico_uid: t })));
-                                        }
-                                    }
-                                }
-                                if (rawEventos?.length > 0) {
-                                    const { error: insEvErr } = await supabase.from('eventos_manutencao').insert(rawEventos);
-                                    if (insEvErr) throw insEvErr;
-                                }
-                                toast.success(`${total} item(ns) restaurado(s)`);
-                                fetchDados();
-                            } catch (err) {
-                                console.error('Erro ao restaurar lote:', err);
-                                toast.error('Não foi possível restaurar todos os itens.');
+                action: {
+                    label: 'Desfazer',
+                    onClick: async () => {
+                        try {
+                            if (aulasIdsCopy.length > 0) {
+                                const { error: rpcErr } = await supabase.rpc('restaurar_aulas_da_lixeira', {
+                                    p_ids: aulasIdsCopy,
+                                });
+                                if (rpcErr) throw rpcErr;
                             }
-                        },
-                    }
-                    : undefined,
+                            if (rawEventos?.length > 0) {
+                                const { error: insEvErr } = await supabase.from('eventos_manutencao').insert(rawEventos);
+                                if (insEvErr) throw insEvErr;
+                            }
+                            toast.success(`${total} item(ns) restaurado(s)`);
+                            fetchDados();
+                        } catch (err) {
+                            console.error('Erro ao restaurar lote:', err);
+                            toast.error(err?.message || 'Não foi possível restaurar todos os itens.');
+                        }
+                    },
+                },
             });
         } catch (e) {
             console.error("Erro ao excluir em lote:", e);

@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useContext, lazy, Suspense } from 'react';
 import { HashRouter as Router, Routes, Route, Link, Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { QueryClientContext } from '@tanstack/react-query';
 import { supabase } from './supabaseConfig';
 import { userService } from './services/userService';
 import getAppTheme from './theme';
@@ -357,6 +358,7 @@ const NotificacoesMenuArea = ({ uid, open, onClose }) => {
 };
 
 function App() {
+    const queryClient = useContext(QueryClientContext);
     const [user, setUser] = useState(null);
     const [userProfileData, setUserProfileData] = useState(null);
     const [pendingProposalsCount, setPendingProposalsCount] = useState(0);
@@ -542,6 +544,8 @@ function App() {
 
     const handleLogout = async () => { 
         await userService.logout();
+        queryClient?.clear();
+        localStorage.removeItem('REACT_QUERY_OFFLINE_CACHE');
         setUser(null);
         setUserProfileData(null);
         handleMenuClose(); 

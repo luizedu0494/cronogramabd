@@ -1,8 +1,17 @@
 import dayjs from 'dayjs';
+import { toast } from 'sonner';
+
+const MAX_WA_URL_TEXT = 1500;
 
 function enviarTextoWhatsApp(texto) {
   if (navigator.share) {
     return navigator.share({ text: texto }).catch(() => {});
+  }
+  if (texto.length > MAX_WA_URL_TEXT) {
+    navigator.clipboard?.writeText(texto).catch(() => {});
+    toast.info('Texto longo copiado! Cole diretamente no WhatsApp.');
+    window.open('https://wa.me/', '_blank', 'noopener,noreferrer');
+    return undefined;
   }
   window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank', 'noopener,noreferrer');
   return undefined;

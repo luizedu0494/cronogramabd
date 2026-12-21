@@ -23,7 +23,23 @@ const queryClient = new QueryClient({
   },
 });
 
+const QUERIES_PUBLICAS_CACHEAVEIS = new Set([
+  'laboratorios',
+  'tipos-laboratorio',
+  'cursos',
+  'aulas-publicas',
+  'eventos-publicos',
+]);
+
 if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (e) => {
+    e.preventDefault();
+    if (!window.sessionStorage.getItem('cronolab-chunk-reload')) {
+      window.sessionStorage.setItem('cronolab-chunk-reload', '1');
+      window.location.reload();
+    }
+  });
+
   try {
     const persister = createSyncStoragePersister({ storage: window.localStorage });
     persistQueryClient({
@@ -31,8 +47,8 @@ if (typeof window !== 'undefined') {
       persister,
       maxAge: 1000 * 60 * 60 * 12, // 12h
       dehydrateOptions: {
-        // LGPD: nunca persistir dados pessoais (usuários/professores) em localStorage
-        shouldDehydrateQuery: (q) => !['usuarios', 'users', 'professores'].includes(String(q.queryKey?.[0])),
+        // LGPD: lista branca estrita de queries públicas
+        shouldDehydrateQuery: (q) => QUERIES_PUBLICAS_CACHEAVEIS.has(String(q.queryKey?.[0])),
       },
     });
   } catch {

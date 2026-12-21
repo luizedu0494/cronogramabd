@@ -14,6 +14,7 @@ import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
+import { toast } from 'sonner';
 
 dayjs.locale('pt-br');
 
@@ -216,8 +217,13 @@ function MinhasDesignacoes() {
                                                             color={aula.cienteEm ? 'success' : 'primary'}
                                                             disabled={Boolean(aula.cienteEm)}
                                                             onClick={async () => {
-                                                                const { data: cienteAt } = await supabase.rpc('confirmar_ciencia_designacao', { p_aula_id: aula.id });
+                                                                const { data: cienteAt, error: rpcErr } = await supabase.rpc('confirmar_ciencia_designacao', { p_aula_id: aula.id });
+                                                                if (rpcErr) {
+                                                                    toast.error(rpcErr.message || 'Não foi possível confirmar ciência. Tente novamente.');
+                                                                    return;
+                                                                }
                                                                 setAulas(prev => prev.map(x => x.id === aula.id ? { ...x, cienteEm: cienteAt || new Date().toISOString() } : x));
+                                                                toast.success('Ciência confirmada!');
                                                             }}
                                                         >
                                                             {aula.cienteEm ? '✅ Ciente confirmado' : 'Confirmar Ciência'}
@@ -228,7 +234,11 @@ function MinhasDesignacoes() {
                                                             color={aula.preparado ? 'success' : 'warning'}
                                                             onClick={async () => {
                                                                 const novo = !aula.preparado;
-                                                                await supabase.rpc('marcar_preparo_aula', { p_aula_id: aula.id, p_preparado: novo });
+                                                                const { error: rpcErr } = await supabase.rpc('marcar_preparo_aula', { p_aula_id: aula.id, p_preparado: novo });
+                                                                if (rpcErr) {
+                                                                    toast.error(rpcErr.message || 'Não foi possível atualizar o preparo.');
+                                                                    return;
+                                                                }
                                                                 setAulas(prev => prev.map(x => x.id === aula.id ? { ...x, preparado: novo } : x));
                                                             }}
                                                         >
