@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import dayjs from 'dayjs';
 import { supabase } from '../../supabaseConfig';
+import { contarAulasUnicas, agruparAulasPorGrupo } from '../../utils/agruparAulasGrupo';
 import {
     Container, Grid, Paper, Typography, Box, CircularProgress, Alert, Button,
     FormControlLabel, Switch, Dialog, DialogContent, DialogTitle, DialogActions,
@@ -146,10 +147,16 @@ const PaginaInicial = ({ userInfo }) => {
                 professorNome: a.professor_nome || a.proposto_por_nome
             }));
 
-            setAulasHoje(aulasHojeDocs.filter(a => !a.isRevisao).length);
-            setRevisoesHoje(aulasHojeDocs.filter(a => a.isRevisao === true).length);
-            setAulasOficiaisHoje(aulasHojeDocs.filter(a => !a.isRevisao));
-            setRevisoesOficiaisHoje(aulasHojeDocs.filter(a => a.isRevisao === true));
+            setAulasHoje(contarAulasUnicas(aulasHojeDocs.filter(a => !a.isRevisao)));
+            setRevisoesHoje(contarAulasUnicas(aulasHojeDocs.filter(a => a.isRevisao === true)));
+            setAulasOficiaisHoje(agruparAulasPorGrupo(aulasHojeDocs.filter(a => !a.isRevisao)).map(a => ({
+                ...a,
+                laboratorioSelecionado: (a.laboratorios?.length > 1) ? a.laboratorios.join(' + ') : a.laboratorioSelecionado
+            })));
+            setRevisoesOficiaisHoje(agruparAulasPorGrupo(aulasHojeDocs.filter(a => a.isRevisao === true)).map(a => ({
+                ...a,
+                laboratorioSelecionado: (a.laboratorios?.length > 1) ? a.laboratorios.join(' + ') : a.laboratorioSelecionado
+            })));
 
             // Períodos e eventos de hoje
             setRevisoesTecnicoHoje([]);
@@ -206,9 +213,9 @@ const PaginaInicial = ({ userInfo }) => {
                 .lte('data_inicio', endOfYearStr);
 
             const todasAno = resAno || [];
-            setTotalProvasNoAno(todasAno.filter(a => isProvaCheck(a)).length);
-            setTotalRevisoesNoCronograma(todasAno.filter(a => isRevisaoCheck(a)).length);
-            setTotalAulasNoCronograma(todasAno.filter(a => !isRevisaoCheck(a) && !isProvaCheck(a)).length);
+            setTotalProvasNoAno(contarAulasUnicas(todasAno.filter(a => isProvaCheck(a))));
+            setTotalRevisoesNoCronograma(contarAulasUnicas(todasAno.filter(a => isRevisaoCheck(a))));
+            setTotalAulasNoCronograma(contarAulasUnicas(todasAno.filter(a => !isRevisaoCheck(a) && !isProvaCheck(a))));
 
             // Pendentes
             const { count: countPendentes } = await supabase

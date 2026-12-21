@@ -821,6 +821,25 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                 }
                 finalizadas.push({ ...aula, id: aulaId });
             } else {
+                const contagemPorSlot = {};
+                aulasParaConfirmar.forEach((a) => {
+                    const dtIso = dayjs(a.dataInicio).isValid() ? dayjs(a.dataInicio).toISOString() : new Date(a.dataInicio).toISOString();
+                    const sl = Array.isArray(a.horarioSlotString) ? a.horarioSlotString[0] : (a.horarioSlotString || '');
+                    const k = `${dtIso}|${sl}`;
+                    contagemPorSlot[k] = (contagemPorSlot[k] || 0) + 1;
+                });
+                const grupoPorSlot = {};
+                Object.entries(contagemPorSlot).forEach(([k, qtd]) => {
+                    if (qtd > 1) {
+                        grupoPorSlot[k] = (typeof crypto !== 'undefined' && crypto.randomUUID)
+                            ? crypto.randomUUID()
+                            : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+                                const r = (Math.random() * 16) | 0;
+                                return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+                            });
+                    }
+                });
+
                 for (const aula of aulasParaConfirmar) {
                     const dtInicioIso = dayjs(aula.dataInicio).isValid() ? dayjs(aula.dataInicio).toISOString() : new Date(aula.dataInicio).toISOString();
                     const dtFimIso = dayjs(aula.dataFim).isValid() ? dayjs(aula.dataFim).toISOString() : new Date(aula.dataFim).toISOString();
@@ -839,6 +858,7 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                         data_inicio: dtInicioIso,
                         data_fim: dtFimIso,
                         status: aula.status,
+                        grupo_id: grupoPorSlot[`${dtInicioIso}|${finalHorarioSlot}`] || null,
                         proposto_por_uid: getValidUid(aula.propostoPorUid || currentUser?.uid || userInfo?.uid),
                         proposto_por_nome: aula.propostoPorNome || userInfo?.nome || currentUser?.displayName || '',
                         tipo_revisao_label: finalTipoAtividade === 'revisao' ? aula.tipoRevisaoLabel : null,

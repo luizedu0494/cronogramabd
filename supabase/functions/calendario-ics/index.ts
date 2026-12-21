@@ -56,8 +56,8 @@ serve(async (req: Request) => {
     // Consulta estritamente pública (LGPD): sem professor_nome nem dados pessoais.
     // Quando ?curso= é informado, filtra via !inner join antes do limit.
     const selectStr = cursoFiltro
-      ? 'id, assunto, laboratorio, horario_slot, data_inicio, data_fim, updated_at, aula_cursos!inner(curso)'
-      : 'id, assunto, laboratorio, horario_slot, data_inicio, data_fim, updated_at, aula_cursos(curso)';
+      ? 'id, assunto, laboratorio, horario_slot, data_inicio, data_fim, updated_at, grupo_id, aula_cursos!inner(curso)'
+      : 'id, assunto, laboratorio, horario_slot, data_inicio, data_fim, updated_at, grupo_id, aula_cursos(curso)';
 
     let query = supabase
       .from('aulas')
@@ -94,6 +94,9 @@ serve(async (req: Request) => {
       'X-PUBLISHED-TTL:PT1H',
     ];
 
+    const aulasAgrupadas: any[] = [];
+    const gruposVistos = new Map<string, any>();
+
     for (const a of aulas || []) {
       const cursos = Array.isArray((a as any).aula_cursos)
         ? (a as any).aula_cursos.map((c: any) => c.curso).filter(Boolean)
@@ -111,6 +114,23 @@ serve(async (req: Request) => {
         if (turnoItem !== turnoFiltro) continue;
       }
 
+      const gId = !labFiltro ? (a as any).grupo_id : null;
+      if (gId && gruposVistos.has(gId)) {
+        const rep = gruposVistos.get(gId);
+        if (a.laboratorio && !rep._labs.includes(a.laboratorio)) rep._labs.push(a.laboratorio);
+        cursos.forEach((c: string) => { if (!rep._cursos.includes(c)) rep._cursos.push(c); });
+        continue;
+      }
+
+      const item = { ...a, _labs: a.laboratorio ? [a.laboratorio] : [], _cursos: cursos };
+      if (gId) gruposVistos.set(gId, item);
+      aulasAgrupadas.push(item);
+    }
+
+    for (const a of aulasAgrupadas) {
+      const cursos = a._cursos;
+      const labsStr = a._labs.join(', ');
+
       const dtStart = formatIcsDate(a.data_inicio);
       const dtEnd = a.data_fim
         ? formatIcsDate(a.data_fim)
@@ -119,15 +139,15 @@ serve(async (req: Request) => {
 
       linhas.push(
         'BEGIN:VEVENT',
-        `UID:cronolab-${a.id}@cesmac.edu.br`,
+        `UID:cronolab-${a.grupo_id && !labFiltro ? a.grupo_id : a.id}@cesmac.edu.br`,
         `DTSTAMP:${formatIcsDate(new Date().toISOString())}`,
         `LAST-MODIFIED:${dtMod}`,
         `DTSTART:${dtStart}`,
         `DTEND:${dtEnd}`,
         'STATUS:CONFIRMED',
         ...(cursos.length > 0 ? [foldIcsLine(`CATEGORIES:${cursos.map(escapeIcs).join(',')}`)] : []),
-        foldIcsLine(`SUMMARY:${escapeIcs(`${a.assunto} (${a.laboratorio})`)}`),
-        foldIcsLine(`LOCATION:${escapeIcs(a.laboratorio)}`),
+        foldIcsLine(`SUMMARY:${escapeIcs(`${a.assunto} (${labsStr})`)}`),
+        foldIcsLine(`LOCATION:${escapeIcs(labsStr)}`),
         foldIcsLine(`DESCRIPTION:${escapeIcs(`Horário: ${a.horario_slot || ''} | Cursos: ${cursos.join(', ') || 'Geral'}`)}`)
       );
 

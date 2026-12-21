@@ -27,6 +27,7 @@ import isBetween from 'dayjs/plugin/isBetween';
 import { useLaboratorios } from '../../hooks/useLaboratorios';
 import useAtalhos from '../../hooks/useAtalhos';
 import { compartilharAulaWhatsApp, compartilharSemanaWhatsApp, compartilharSelecionadosWhatsApp } from '../../utils/compartilharWhatsApp';
+import { agruparAulasPorGrupo, contarAulasUnicas } from '../../utils/agruparAulasGrupo';
 import { supabase } from '../../supabaseConfig';
 import { toast } from 'sonner';
 
@@ -77,8 +78,13 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
         }).join(', ');
     }, [aula.cursos]);
 
+    const labsList = (aula.laboratorios && aula.laboratorios.length > 0)
+        ? aula.laboratorios
+        : (aula.laboratorio ? [aula.laboratorio] : []);
     const labObj = aula.laboratorio && labsPorNome ? labsPorNome.get(String(aula.laboratorio).trim().toLowerCase()) : null;
-    const labSigla = labObj?.sigla || (aula.laboratorio ? aula.laboratorio.slice(0, 10) : '');
+    const labSigla = labsList.length > 1
+        ? labsList.map((ln) => labsPorNome?.get(String(ln).trim().toLowerCase())?.sigla || ln.slice(0, 8)).join(' + ')
+        : (labObj?.sigla || (aula.laboratorio ? aula.laboratorio.slice(0, 10) : ''));
     const labDesativado = labObj && labObj.ativo === false;
     const professorVisivel = !isPublicViewer ? (aula.professor_nome || (aula.isRevisao ? aula.professorRevisao : null)) : null;
 
@@ -196,7 +202,7 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
                                 {aula.title || 'Sem Título'}
                             </Typography>
                             <Typography variant="caption" display="block">
-                                🧪 {aula.laboratorio} · ⏰ {horarioFormatado}
+                                🧪 {labsList.join(' + ') || aula.laboratorio} · ⏰ {horarioFormatado}
                             </Typography>
                             <Typography variant="caption" display="block" sx={{ mt: 0.25 }}>
                                 🎓 {cursosNomes}
@@ -294,15 +300,20 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
                                 {horarioFormatado}
                             </Typography>
                             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mb: 0.5, alignItems: 'center' }}>
-                                {aula.laboratorio && (
-                                    <Chip
-                                        label={labDesativado ? `${aula.laboratorio} (Desativado)` : aula.laboratorio}
-                                        size="small"
-                                        variant="outlined"
-                                        color={labDesativado ? 'default' : 'primary'}
-                                        sx={{ fontSize: '0.68rem', height: 20 }}
-                                    />
-                                )}
+                                {labsList.map((labNomeItem) => {
+                                    const infoItem = labsPorNome ? labsPorNome.get(String(labNomeItem).trim().toLowerCase()) : null;
+                                    const desativadoItem = infoItem && infoItem.ativo === false;
+                                    return (
+                                        <Chip
+                                            key={labNomeItem}
+                                            label={desativadoItem ? `${labNomeItem} (Desativado)` : labNomeItem}
+                                            size="small"
+                                            variant="outlined"
+                                            color={desativadoItem ? 'default' : 'primary'}
+                                            sx={{ fontSize: '0.68rem', height: 20 }}
+                                        />
+                                    );
+                                })}
                                 {(aula.cursos || []).slice(0, 2).map((c, i) => {
                                     const val = typeof c === 'string' ? c : (c?.label || c?.name || '');
                                     const label = LISTA_CURSOS.find(lc => lc.value === val)?.label || val;
@@ -831,7 +842,7 @@ function CalendarioCronograma({ userInfo }) {
 
         const buscar = async () => {
             const selectAulas = isPublic
-                ? 'id, assunto, tipo_atividade, laboratorio, laboratorio_id, horario_slot, data_inicio, data_fim, status, is_revisao, tipo_revisao, tipo_revisao_label, is_prova, liga, observacoes, origem, created_at, updated_at, aula_cursos(curso)'
+                ? 'id, assunto, tipo_atividade, laboratorio, laboratorio_id, horario_slot, data_inicio, data_fim, status, is_revisao, tipo_revisao, tipo_revisao_label, is_prova, liga, observacoes, origem, grupo_id, created_at, updated_at, aula_cursos(curso)'
                 : '*, aula_cursos(curso)';
             const [aulasRes, eventosRes, periodosRes] = await Promise.all([
                 supabase.from('aulas')
@@ -1028,7 +1039,8 @@ function CalendarioCronograma({ userInfo }) {
         if (!aula?.id) return;
         try {
             await registrarLogExclusao(aula, userInfo);
-            const { error: delError } = await supabase.from('aulas').delete().eq('id', aula.id);
+            const idsExcluir = (aula.grupoIds && aula.grupoIds.length > 0) ? aula.grupoIds : [aula.id];
+            const { error: delError } = await supabase.from('aulas').delete().in('id', idsExcluir);
             if (delError) {
                 toast.error('Não foi possível excluir a aula.');
                 return;
@@ -1040,9 +1052,9 @@ function CalendarioCronograma({ userInfo }) {
                 action: {
                     label: 'Desfazer',
                     onClick: async () => {
-                        const { error: rpcErr } = await supabase.rpc('restaurar_aula_da_lixeira', {
-                            p_aula_id: aula.id,
-                        });
+                        const { error: rpcErr } = idsExcluir.length > 1
+                            ? await supabase.rpc('restaurar_aulas_da_lixeira', { p_ids: idsExcluir })
+                            : await supabase.rpc('restaurar_aula_da_lixeira', { p_aula_id: idsExcluir[0] });
                         if (rpcErr) {
                             toast.error(rpcErr.message || 'Não foi possível restaurar a aula.');
                             return;
@@ -1739,7 +1751,7 @@ function CalendarioCronograma({ userInfo }) {
                             <Chip size="small" color="warning" variant="outlined" label={`Offline · Dados de ${dadosOfflineEm}`} />
                         )}
                         <Typography variant="caption" color="text.secondary" role="status" aria-live="polite">
-                            {aulasFiltradas.length} aula(s) no filtro atual
+                            {contarAulasUnicas(aulasFiltradas)} aula(s) no filtro atual
                         </Typography>
                     </Box>
 
@@ -1797,8 +1809,9 @@ function CalendarioCronograma({ userInfo }) {
                     const filtroAtivo = filtros.laboratorio.length > 0 || filtros.cursos.length > 0
                         || filtros.turno.length > 0 || !!filtros.assunto
                         || (filtros.tipoConteudo && filtros.tipoConteudo !== 'todos');
+                    const aulasAgrupadas = agruparAulasPorGrupo(aulasFiltradas);
                     const aulasPorDia = {};
-                    aulasFiltradas.forEach((a) => {
+                    aulasAgrupadas.forEach((a) => {
                         const k = dayjs(a.start).format('YYYY-MM-DD');
                         if (!aulasPorDia[k]) aulasPorDia[k] = [];
                         aulasPorDia[k].push(a);

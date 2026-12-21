@@ -24,6 +24,7 @@ import { LISTA_LABORATORIOS } from './constants/laboratorios';
 import { LISTA_CURSOS } from './constants/cursos';
 import { BLOCOS_HORARIO } from './constants/horarios';
 import cesmacLogo from './assets/images/cesmac-logo.png';
+import { agruparAulasPorGrupo } from './utils/agruparAulasGrupo';
 
 const TIPOS_AULA_OPCOES = [
     { id: 'aula', label: '🎓 Aula Regular' },
@@ -279,10 +280,15 @@ function DownloadCronograma() {
         const { inicio, fim, labelSufixo } = calcularIntervalo();
 
         try {
-            const [aulas, eventos] = await Promise.all([
+            const [aulasBrutas, eventos] = await Promise.all([
                 buscarAulas(inicio, fim),
                 buscarEventos(inicio, fim),
             ]);
+
+            const aulas = agruparAulasPorGrupo(aulasBrutas).map((a) => ({
+                ...a,
+                laboratorioSelecionado: (a.laboratorios?.length > 1) ? a.laboratorios.join(', ') : a.laboratorioSelecionado,
+            }));
 
             const todosItens = [...aulas, ...eventos];
 
