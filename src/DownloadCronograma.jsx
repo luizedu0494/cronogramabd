@@ -933,7 +933,21 @@ function DownloadCronograma() {
                         </Grid>
 
                         <Grid item xs={12}>
-                            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
+                                <FormControl size="small" sx={{ minWidth: { xs: '100%', sm: 180 } }}>
+                                    <InputLabel shrink>Turno do Feed (.ics)</InputLabel>
+                                    <Select
+                                        value={filtros.feedTurno || ''}
+                                        onChange={(e) => setFiltros(prev => ({ ...prev, feedTurno: e.target.value }))}
+                                        displayEmpty
+                                        input={<OutlinedInput notched label="Turno do Feed (.ics)" />}
+                                    >
+                                        <MenuItem value="">Todos os turnos</MenuItem>
+                                        <MenuItem value="matutino">☀️ Matutino</MenuItem>
+                                        <MenuItem value="vespertino">🌤️ Vespertino</MenuItem>
+                                        <MenuItem value="noturno">🌙 Noturno</MenuItem>
+                                    </Select>
+                                </FormControl>
                                 <Button
                                     fullWidth
                                     variant="outlined"
@@ -946,6 +960,7 @@ function DownloadCronograma() {
                                         const params = new URLSearchParams();
                                         if (filtros.cursosFiltro?.length === 1) params.set('curso', filtros.cursosFiltro[0]);
                                         if (filtros.laboratorioFiltro?.length === 1) params.set('lab', filtros.laboratorioFiltro[0]);
+                                        if (filtros.feedTurno) params.set('turno', filtros.feedTurno);
                                         const qs = params.toString();
                                         const webcalUrl = `webcal://${host}/functions/v1/calendario-ics${qs ? `?${qs}` : ''}`;
                                         navigator.clipboard?.writeText(webcalUrl).catch(() => {});
@@ -973,6 +988,7 @@ function DownloadCronograma() {
                                         const params = new URLSearchParams();
                                         if (filtros.cursosFiltro?.length === 1) params.set('curso', filtros.cursosFiltro[0]);
                                         if (filtros.laboratorioFiltro?.length === 1) params.set('lab', filtros.laboratorioFiltro[0]);
+                                        if (filtros.feedTurno) params.set('turno', filtros.feedTurno);
                                         const qs = params.toString();
                                         const httpsUrl = `https://${host}/functions/v1/calendario-ics${qs ? `?${qs}` : ''}`;
                                         navigator.clipboard?.writeText(httpsUrl).catch(() => {});

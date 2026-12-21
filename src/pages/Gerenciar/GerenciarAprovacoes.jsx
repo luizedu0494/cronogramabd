@@ -68,6 +68,7 @@ function AulaCard({ aula, onAction, processando, isSelected, onClick, temConflit
 
     return (
         <Paper 
+            data-aula-id={aula.id}
             elevation={isSelected ? 4 : 1}
             onClick={onClick}
             sx={{
@@ -354,18 +355,32 @@ function GerenciarAprovacoes() {
         );
     }, [currentTab, pendentesGlobal, aulasDoMes, busca]);
 
+    const [atalhosAprovOpen, setAtalhosAprovOpen] = useState(false);
+    const scrollToAula = (id) => {
+        if (!id) return;
+        requestAnimationFrame(() => {
+            document.querySelector(`[data-aula-id="${id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        });
+    };
+
     useAtalhos({
         j: () => {
             if (listaAtiva.length === 0) return;
             const idx = listaAtiva.findIndex(a => a.id === aulaSelecionada?.id);
             const next = listaAtiva[Math.min(idx + 1, listaAtiva.length - 1)];
-            if (next) setAulaSelecionada(next);
+            if (next) {
+                setAulaSelecionada(next);
+                scrollToAula(next.id);
+            }
         },
         k: () => {
             if (listaAtiva.length === 0) return;
             const idx = listaAtiva.findIndex(a => a.id === aulaSelecionada?.id);
             const prev = listaAtiva[Math.max(idx - 1, 0)];
-            if (prev) setAulaSelecionada(prev);
+            if (prev) {
+                setAulaSelecionada(prev);
+                scrollToAula(prev.id);
+            }
         },
         a: () => {
             if (currentTab === 'pendente' && aulaSelecionada) handleActionClick(aulaSelecionada, 'aprovada');
@@ -373,6 +388,7 @@ function GerenciarAprovacoes() {
         r: () => {
             if (currentTab === 'pendente' && aulaSelecionada) handleActionClick(aulaSelecionada, 'rejeitada');
         },
+        '?': () => setAtalhosAprovOpen(prev => !prev),
     });
 
     useEffect(() => {
@@ -767,6 +783,22 @@ function GerenciarAprovacoes() {
                     >
                         {confirmDialog.acao === 'aprovada' ? 'Sim, aprovar' : 'Sim, rejeitar'}
                     </Button>
+                </DialogActions>
+            </Dialog>
+
+            <Dialog open={atalhosAprovOpen} onClose={() => setAtalhosAprovOpen(false)} maxWidth="xs" fullWidth>
+                <DialogTitle>Atalhos de Teclado — Aprovações</DialogTitle>
+                <DialogContent dividers>
+                    <Stack spacing={1.2}>
+                        <Typography variant="body2"><strong>J</strong> — Selecionar próxima proposta</Typography>
+                        <Typography variant="body2"><strong>K</strong> — Selecionar proposta anterior</Typography>
+                        <Typography variant="body2"><strong>A</strong> — Aprovar proposta selecionada</Typography>
+                        <Typography variant="body2"><strong>R</strong> — Rejeitar proposta selecionada</Typography>
+                        <Typography variant="body2"><strong>?</strong> — Abrir/fechar esta ajuda</Typography>
+                    </Stack>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setAtalhosAprovOpen(false)}>Fechar</Button>
                 </DialogActions>
             </Dialog>
 

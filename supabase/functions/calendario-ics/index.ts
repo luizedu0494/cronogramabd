@@ -13,16 +13,25 @@ function escapeIcs(text: string): string {
     .replace(/\r?\n/g, '\\n');
 }
 
-// RFC 5545: dobra linhas com mais de 75 caracteres
+// RFC 5545: dobra linhas com mais de 75 octetos UTF-8 sem quebrar caracteres multi-byte
 function foldIcsLine(line: string): string {
-  if (line.length <= 75) return line;
-  const parts = [line.slice(0, 75)];
-  let pos = 75;
-  while (pos < line.length) {
-    parts.push(' ' + line.slice(pos, pos + 74));
-    pos += 74;
+  const enc = new TextEncoder();
+  if (enc.encode(line).length <= 75) return line;
+  const out: string[] = [];
+  let cur = '';
+  let bytes = 0;
+  for (const ch of line) {
+    const b = enc.encode(ch).length;
+    if (bytes + b > 75) {
+      out.push(cur);
+      cur = ' ';
+      bytes = 1;
+    }
+    cur += ch;
+    bytes += b;
   }
-  return parts.join('\r\n');
+  out.push(cur);
+  return out.join('\r\n');
 }
 
 serve(async (req: Request) => {
@@ -69,13 +78,16 @@ serve(async (req: Request) => {
       return new Response('Erro ao gerar calendário', { status: 500 });
     }
 
+    const calSuffix = [cursoFiltro, labFiltro, turnoFiltro].filter(Boolean).join(' · ');
+    const calName = calSuffix ? `CronoLab — ${calSuffix}` : 'CronoLab CESMAC';
+
     const linhas = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
       'PRODID:-//CronoLab CESMAC//Agenda Publica//PT',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
-      'X-WR-CALNAME:CronoLab CESMAC',
+      foldIcsLine(`X-WR-CALNAME:${escapeIcs(calName)}`),
       'REFRESH-INTERVAL;VALUE=DURATION:PT1H',
       'X-PUBLISHED-TTL:PT1H',
     ];

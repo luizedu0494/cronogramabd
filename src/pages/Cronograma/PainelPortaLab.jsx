@@ -98,7 +98,12 @@ export default function PainelPortaLab() {
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'eventos_manutencao' },
+        { event: '*', schema: 'public', table: 'eventos_manutencao', filter: `laboratorio=eq.${labNome}` },
+        agendarRefresh
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'eventos_manutencao', filter: 'laboratorio=eq.Todos' },
         agendarRefresh
       )
       .subscribe();
@@ -110,6 +115,22 @@ export default function PainelPortaLab() {
       supabase.removeChannel(channel);
     };
   }, [labNome, carregarAgendaDia, agendarRefresh]);
+
+  // Sincronizar ícone de tela cheia ao sair via ESC e recarga automática às 05:00
+  useEffect(() => {
+    const onFullscreenChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    const reloadTimer = setInterval(() => {
+      const n = dayjs();
+      if (n.hour() === 5 && n.minute() === 0) {
+        window.location.reload();
+      }
+    }, 60_000);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      clearInterval(reloadTimer);
+    };
+  }, []);
 
   // Wake Lock API para TVs/tablets não apagarem a tela
   useEffect(() => {

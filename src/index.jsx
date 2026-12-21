@@ -11,7 +11,7 @@ import { AuthProvider } from './AuthContext';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { persistQueryClient } from '@tanstack/react-query-persist-client';
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
 import ErrorBoundary from './components/ErrorBoundary';
 
 const queryClient = new QueryClient({
@@ -53,6 +53,38 @@ if (typeof window !== 'undefined') {
     });
   } catch {
     // Ignora se localStorage estiver bloqueado
+  }
+
+  // Aviso de atualização do Service Worker (Q52)
+  if ('serviceWorker' in navigator && import.meta.env.PROD) {
+    window.addEventListener('load', async () => {
+      try {
+        const reg = await navigator.serviceWorker.register('/sw.js');
+        reg.addEventListener('updatefound', () => {
+          const novo = reg.installing;
+          novo?.addEventListener('statechange', () => {
+            if (novo.state === 'installed' && navigator.serviceWorker.controller) {
+              toast('Nova versão disponível', {
+                duration: Infinity,
+                action: {
+                  label: 'Atualizar',
+                  onClick: () => novo.postMessage({ tipo: 'SKIP_WAITING' }),
+                },
+              });
+            }
+          });
+        });
+        let refreshing = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!refreshing) {
+            refreshing = true;
+            window.location.reload();
+          }
+        });
+      } catch {
+        // Ignora erro de registro SW
+      }
+    });
   }
 }
 
