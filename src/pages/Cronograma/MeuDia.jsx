@@ -16,6 +16,7 @@ import {
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ScienceIcon from '@mui/icons-material/Science';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import dayjs from 'dayjs';
 import { toast } from 'sonner';
 import { supabase } from '../../supabaseConfig';
@@ -142,6 +143,25 @@ export default function MeuDia({ userInfo }) {
             </ToggleButtonGroup>
             <Button size="small" variant="outlined" startIcon={<RefreshIcon />} onClick={carregarHoje} disabled={loading}>
               Atualizar
+            </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<ContentCopyIcon />}
+              disabled={loading || aulas.length === 0}
+              onClick={() => {
+                const linhas = [
+                  `📅 *Resumo do Dia — ${dayjs().format('DD/MM/YYYY')}*`,
+                  ...aulas.map(
+                    (a) =>
+                      `• ${a.horario_slot || dayjs(a.data_inicio).format('HH:mm')} | ${a.laboratorio}: *${a.assunto}*${a.preparado ? ' ✅' : ''}`
+                  ),
+                ];
+                navigator.clipboard?.writeText(linhas.join('\n')).catch(() => {});
+                toast.success('Resumo do dia copiado para o WhatsApp!');
+              }}
+            >
+              Copiar Resumo
             </Button>
           </Stack>
         </Stack>

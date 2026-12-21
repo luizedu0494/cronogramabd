@@ -357,6 +357,32 @@ function GerenciarAprovacoes() {
     }, [currentTab, pendentesGlobal, aulasDoMes, busca]);
 
     const [atalhosAprovOpen, setAtalhosAprovOpen] = useState(false);
+    const [outrasAulasDia, setOutrasAulasDia] = useState([]);
+
+    useEffect(() => {
+        const lab = aulaSelecionada?.laboratorioSelecionado || aulaSelecionada?.laboratorio;
+        const dtRaw = aulaSelecionada?.dataInicio?.toDate
+            ? aulaSelecionada.dataInicio.toDate()
+            : (aulaSelecionada?.dataInicio || aulaSelecionada?.data_inicio);
+        if (!lab || !dtRaw) {
+            setOutrasAulasDia([]);
+            return;
+        }
+        let ativo = true;
+        const d = dayjs(dtRaw);
+        supabase
+            .from('aulas')
+            .select('id, assunto, horario_slot, data_inicio')
+            .eq('status', 'aprovada')
+            .eq('laboratorio', lab)
+            .gte('data_inicio', d.startOf('day').toISOString())
+            .lte('data_inicio', d.endOf('day').toISOString())
+            .order('data_inicio', { ascending: true })
+            .then(({ data }) => {
+                if (ativo) setOutrasAulasDia((data || []).filter((x) => x.id !== aulaSelecionada?.id));
+            });
+        return () => { ativo = false; };
+    }, [aulaSelecionada]);
     const scrollToAula = (id) => {
         if (!id) return;
         requestAnimationFrame(() => {
@@ -723,6 +749,28 @@ function GerenciarAprovacoes() {
                                     </Box>
                                 )}
 
+                                <Box sx={{ mt: 2, p: 2, bgcolor: 'action.hover', borderRadius: 2 }}>
+                                    <Typography variant="body2" fontWeight="bold" gutterBottom>
+                                        📅 O que já tem neste lab nesse dia ({outrasAulasDia.length})
+                                    </Typography>
+                                    {outrasAulasDia.length === 0 ? (
+                                        <Typography variant="caption" color="text.secondary">
+                                            Nenhuma outra aula aprovada neste laboratório neste dia.
+                                        </Typography>
+                                    ) : (
+                                        <Box display="flex" flexWrap="wrap" gap={0.75}>
+                                            {outrasAulasDia.map((o) => (
+                                                <Chip
+                                                    key={o.id}
+                                                    size="small"
+                                                    variant="outlined"
+                                                    label={`${o.horario_slot || dayjs(o.data_inicio).format('HH:mm')} — ${o.assunto}`}
+                                                />
+                                            ))}
+                                        </Box>
+                                    )}
+                                </Box>
+
                                 {aulaSelecionada.status === 'rejeitada' && aulaSelecionada.motivoRejeicao && (
                                     <Box sx={{ mt: 2, p: 2, bgcolor: 'error.light', color: 'error.contrastText', borderRadius: 2 }}>
                                         <Typography variant="body2" fontWeight="bold">Motivo da Rejeição:</Typography>
@@ -779,21 +827,43 @@ function GerenciarAprovacoes() {
                     </DialogContentText>
 
                     {confirmDialog.acao === 'rejeitada' && (
-                        <TextField
-                            fullWidth
-                            multiline
-                            rows={3}
-                            label="Motivo da Rejeição *"
-                            placeholder="Ex: Laboratório indisponível para manutenção."
-                            value={motivoRejeicao}
-                            onChange={e => {
-                                setMotivoRejeicao(e.target.value);
-                                if (e.target.value.trim()) setMotivoErro(false);
-                            }}
-                            error={motivoErro}
-                            helperText={motivoErro ? 'O motivo é obrigatório para rejeitar.' : ''}
-                            sx={{ mt: 2 }}
-                        />
+                        <>
+                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 2 }}>
+                                {[
+                                    'Lab em manutenção',
+                                    'Choque de horário',
+                                    'Falta informação',
+                                    'Lab inadequado para a prática',
+                                ].map((motivo) => (
+                                    <Chip
+                                        key={motivo}
+                                        size="small"
+                                        variant={motivoRejeicao === motivo ? 'filled' : 'outlined'}
+                                        color="error"
+                                        label={motivo}
+                                        onClick={() => {
+                                            setMotivoRejeicao(motivo);
+                                            setMotivoErro(false);
+                                        }}
+                                    />
+                                ))}
+                            </Box>
+                            <TextField
+                                fullWidth
+                                multiline
+                                rows={3}
+                                label="Motivo da Rejeição *"
+                                placeholder="Ex: Laboratório indisponível para manutenção."
+                                value={motivoRejeicao}
+                                onChange={e => {
+                                    setMotivoRejeicao(e.target.value);
+                                    if (e.target.value.trim()) setMotivoErro(false);
+                                }}
+                                error={motivoErro}
+                                helperText={motivoErro ? 'O motivo é obrigatório para rejeitar.' : ''}
+                                sx={{ mt: 1.5 }}
+                            />
+                        </>
                     )}
                 </DialogContent>
                 <DialogActions sx={{ px: 3, pb: 2 }}>

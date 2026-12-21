@@ -169,6 +169,17 @@ const LoginScreen = ({ emailInput, setEmailInput, passwordInput, setPasswordInpu
                         Alunos e Professores · Acesso sem login
                     </Typography>
                 </Button>
+                <Button
+                    size="small"
+                    variant="text"
+                    onClick={() => {
+                        handlePublicGuestAccess();
+                        window.location.hash = '#/consulta-disponibilidade';
+                    }}
+                    sx={{ mb: 2, textTransform: 'none', fontWeight: 600 }}
+                >
+                    Ver labs livres agora →
+                </Button>
 
                 <Divider sx={{ mb: 2.25, fontSize: '0.75rem', color: 'text.secondary', fontWeight: 600 }}>
                     ACESSO DA EQUIPE
@@ -711,6 +722,27 @@ function App() {
                                     )}
                                 </Box>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1.25, sm: 1.5 } }}>
+                                    {!isMobile && (
+                                        <Button
+                                            size="small"
+                                            variant="outlined"
+                                            startIcon={<Search size={15} />}
+                                            onClick={() =>
+                                                window.dispatchEvent(
+                                                    new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })
+                                                )
+                                            }
+                                            sx={{
+                                                textTransform: 'none',
+                                                color: 'text.secondary',
+                                                borderColor: 'divider',
+                                                borderRadius: 2,
+                                                px: 1.5,
+                                            }}
+                                        >
+                                            Buscar... (Ctrl+K)
+                                        </Button>
+                                    )}
                                     <IconButton 
                                         onClick={handleThemeChange} 
                                         color="inherit" 

@@ -168,6 +168,10 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
                                 <ListItemIcon><ShareIcon fontSize="small" /></ListItemIcon>
                                 <ListItemText primary="Compartilhar no WhatsApp" />
                             </MenuItem>
+                            <MenuItem onClick={() => { window.dispatchEvent(new CustomEvent('cronolab-duplicar-aula', { detail: aula })); setAnchorEl(null); }}>
+                                <ListItemIcon><EventIcon fontSize="small" color="primary" /></ListItemIcon>
+                                <ListItemText primary="Duplicar (+7d / série)" />
+                            </MenuItem>
                             <MenuItem onClick={() => { window.dispatchEvent(new CustomEvent('cronolab-reportar-aula', { detail: aula })); setAnchorEl(null); }}>
                                 <ListItemIcon><BlockIcon fontSize="small" color="warning" /></ListItemIcon>
                                 <ListItemText primary="Algo errado nesta aula?" />
@@ -706,6 +710,9 @@ function CalendarioCronograma({ userInfo }) {
     const [aulaReportar, setAulaReportar] = useState(null);
     const [reporteComentario, setReporteComentario] = useState('');
     const [enviandoReporte, setEnviandoReporte] = useState(false);
+    const [aulaDuplicar, setAulaDuplicar] = useState(null);
+    const [semanasDuplicar, setSemanasDuplicar] = useState(1);
+    const [duplicando, setDuplicando] = useState(false);
 
     useEffect(() => {
         const handler = (e) => {
@@ -714,8 +721,18 @@ function CalendarioCronograma({ userInfo }) {
                 setReporteComentario('');
             }
         };
+        const dupHandler = (e) => {
+            if (e.detail) {
+                setAulaDuplicar(e.detail);
+                setSemanasDuplicar(1);
+            }
+        };
         window.addEventListener('cronolab-reportar-aula', handler);
-        return () => window.removeEventListener('cronolab-reportar-aula', handler);
+        window.addEventListener('cronolab-duplicar-aula', dupHandler);
+        return () => {
+            window.removeEventListener('cronolab-reportar-aula', handler);
+            window.removeEventListener('cronolab-duplicar-aula', dupHandler);
+        };
     }, []);
 
     const [minhaTurmaOpen, setMinhaTurmaOpen] = useState(false);
@@ -1281,7 +1298,19 @@ function CalendarioCronograma({ userInfo }) {
     return (
         <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="pt-br">
             <Container maxWidth="xl" sx={{ mt: 4, mb: 4, color: 'text.primary' }}>
-                <Paper elevation={3} sx={{ p: 2, mb: 3, borderRadius: 2 }}>
+                <Paper
+                    elevation={3}
+                    sx={{
+                        p: 2,
+                        mb: 3,
+                        borderRadius: 2,
+                        position: { md: 'sticky' },
+                        top: { md: 8 },
+                        zIndex: { md: 10 },
+                        bgcolor: theme.palette.mode === 'dark' ? 'rgba(19, 24, 38, 0.88)' : 'rgba(255, 255, 255, 0.88)',
+                        backdropFilter: 'blur(10px)',
+                    }}
+                >
                     <Grid container spacing={2} alignItems="center">
                         <Grid size={{ xs: 12, md: 3 }}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -2200,6 +2229,96 @@ function CalendarioCronograma({ userInfo }) {
                             </DialogActions>
                         </>
                     )}
+                </Dialog>
+
+                <Dialog open={Boolean(aulaDuplicar)} onClose={() => setAulaDuplicar(null)} maxWidth="xs" fullWidth>
+                    <DialogTitle>Duplicar aula para próximas semanas</DialogTitle>
+                    <DialogContent dividers>
+                        <Typography variant="body2" fontWeight={700} gutterBottom>
+                            {aulaDuplicar?.title || aulaDuplicar?.assunto} — {aulaDuplicar?.laboratorio}
+                        </Typography>
+                        <TextField
+                            fullWidth
+                            type="number"
+                            size="small"
+                            label="Quantas semanas repetir (+7 dias cada)"
+                            value={semanasDuplicar}
+                            onChange={(e) => setSemanasDuplicar(Math.max(1, Math.min(8, Number(e.target.value) || 1)))}
+                            inputProps={{ min: 1, max: 8 }}
+                            sx={{ mt: 1.5 }}
+                        />
+                        {aulaDuplicar && (
+                            <Box sx={{ mt: 1.5 }}>
+                                <Typography variant="caption" color="text.secondary" display="block">
+                                    Datas previstas:
+                                </Typography>
+                                {Array.from({ length: semanasDuplicar }, (_, i) => (
+                                    <Chip
+                                        key={i}
+                                        size="small"
+                                        sx={{ mr: 0.5, mt: 0.5 }}
+                                        label={dayjs(aulaDuplicar.start).add((i + 1) * 7, 'day').format('DD/MM/YYYY')}
+                                    />
+                                ))}
+                            </Box>
+                        )}
+                    </DialogContent>
+                    <DialogActions>
+                        <Button onClick={() => setAulaDuplicar(null)} disabled={duplicando}>Cancelar</Button>
+                        <Button
+                            variant="contained"
+                            disabled={duplicando}
+                            onClick={async () => {
+                                if (!aulaDuplicar) return;
+                                setDuplicando(true);
+                                let criadas = 0;
+                                let conflitos = 0;
+                                for (let i = 1; i <= semanasDuplicar; i++) {
+                                    const novaIni = dayjs(aulaDuplicar.start).add(i * 7, 'day').toISOString();
+                                    const novaFim = dayjs(aulaDuplicar.end || dayjs(aulaDuplicar.start).add(2, 'hour')).add(i * 7, 'day').toISOString();
+                                    const { data: nova, error } = await supabase
+                                        .from('aulas')
+                                        .insert([{
+                                            assunto: aulaDuplicar.assunto || aulaDuplicar.title,
+                                            tipo_atividade: aulaDuplicar.tipo_atividade || 'aula',
+                                            laboratorio: aulaDuplicar.laboratorio,
+                                            horario_slot: aulaDuplicar.horario_slot,
+                                            data_inicio: novaIni,
+                                            data_fim: novaFim,
+                                            status: 'aprovada',
+                                            observacoes: aulaDuplicar.observacoes || null,
+                                            materiais: aulaDuplicar.materiais || null,
+                                            professor_id: aulaDuplicar.professor_id || null,
+                                            professor_nome: aulaDuplicar.professor_nome || null,
+                                            proposto_por_uid: userInfo?.uid || null,
+                                            proposto_por_nome: userInfo?.name || null,
+                                        }])
+                                        .select('id')
+                                        .single();
+                                    if (error) {
+                                        conflitos++;
+                                    } else if (nova?.id) {
+                                        criadas++;
+                                        if (Array.isArray(aulaDuplicar.cursos) && aulaDuplicar.cursos.length > 0) {
+                                            await supabase.from('aula_cursos').insert(
+                                                aulaDuplicar.cursos.map((curso) => ({ aula_id: nova.id, curso }))
+                                            );
+                                        }
+                                    }
+                                }
+                                setDuplicando(false);
+                                setAulaDuplicar(null);
+                                if (criadas > 0) {
+                                    toast.success(`${criadas} aula(s) duplicada(s)${conflitos > 0 ? ` (${conflitos} conflito(s) ignorado(s))` : ''}!`);
+                                    fetchDados();
+                                } else {
+                                    toast.warning('Nenhuma data pôde ser duplicada (conflito de horário/lab).');
+                                }
+                            }}
+                        >
+                            {duplicando ? 'Duplicando...' : 'Confirmar'}
+                        </Button>
+                    </DialogActions>
                 </Dialog>
 
                 <Dialog open={Boolean(aulaReportar)} onClose={() => setAulaReportar(null)} maxWidth="xs" fullWidth>
