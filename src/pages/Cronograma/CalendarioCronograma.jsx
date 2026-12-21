@@ -426,6 +426,7 @@ const DayColumn = ({ day, viewMode, aulasFiltradas, eventosFiltrados, periodosBl
     filtroAtivo, userInfo, theme, handleDayClick,
     setEventoParaAcao, setIsEventModalOpen, fetchDados,
     setAulaParaAcao, setIsEditModalOpen, setIsDeleteModalOpen, setIsAddModalOpen,
+    handleExcluirAulaComDesfazer,
     isSelectionMode, selectedAulasIds, setSelectedAulasIds, selectedEventosIds, setSelectedEventosIds }) => {
 
     const isToday = day.isSame(dayjs(), 'day');
@@ -1530,6 +1531,7 @@ function CalendarioCronograma({ userInfo }) {
                                     setIsEditModalOpen={setIsEditModalOpen}
                                     setIsDeleteModalOpen={setIsDeleteModalOpen}
                                     setIsAddModalOpen={setIsAddModalOpen}
+                                    handleExcluirAulaComDesfazer={handleExcluirAulaComDesfazer}
                                     isSelectionMode={isSelectionMode}
                                     selectedAulasIds={selectedAulasIds}
                                     setSelectedAulasIds={setSelectedAulasIds}
