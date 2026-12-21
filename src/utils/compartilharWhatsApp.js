@@ -1,5 +1,13 @@
 import dayjs from 'dayjs';
 
+function enviarTextoWhatsApp(texto) {
+  if (navigator.share) {
+    return navigator.share({ text: texto }).catch(() => {});
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank', 'noopener,noreferrer');
+  return undefined;
+}
+
 export function compartilharAulaWhatsApp(aula) {
   const dataRef = aula?.start || aula?.dataInicio || new Date();
   const dataObj = dataRef?.toDate ? dayjs(dataRef.toDate()) : dayjs(dataRef);
@@ -15,11 +23,7 @@ export function compartilharAulaWhatsApp(aula) {
     (dataFmt ? `🗓 ${dataFmt}${horario ? ` · ${horario}` : ''}\n` : '') +
     `Veja no CronoLab: ${window.location.origin}/#/calendario${dataUrl ? `?date=${dataUrl}` : ''}`;
 
-  if (navigator.share) {
-    return navigator.share({ text: texto }).catch(() => {});
-  }
-  window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank', 'noopener,noreferrer');
-  return undefined;
+  return enviarTextoWhatsApp(texto);
 }
 
 export function compartilharSemanaWhatsApp(aulas = [], dataBase) {
@@ -54,9 +58,61 @@ export function compartilharSemanaWhatsApp(aulas = [], dataBase) {
     `${corpo}\n\n` +
     `Acesse: ${window.location.origin}/#/calendario?date=${inicio.format('YYYY-MM-DD')}`;
 
-  if (navigator.share) {
-    return navigator.share({ text: texto }).catch(() => {});
-  }
-  window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank', 'noopener,noreferrer');
-  return undefined;
+  return enviarTextoWhatsApp(texto);
+}
+
+export function compartilharEventoWhatsApp(evento) {
+  const dataIni = evento?.start || evento?.data_inicio || new Date();
+  const dataFim = evento?.end || evento?.data_fim;
+  const dIni = dataIni?.toDate ? dayjs(dataIni.toDate()) : dayjs(dataIni);
+  const dFim = dataFim ? (dataFim?.toDate ? dayjs(dataFim.toDate()) : dayjs(dataFim)) : null;
+
+  const dataFmt = dIni.isValid() ? dIni.format('dddd, DD/MM') : '';
+  const dataUrl = dIni.isValid() ? dIni.format('YYYY-MM-DD') : '';
+  const horaIni = dIni.isValid() ? dIni.format('HH:mm') : '';
+  const horaFim = dFim && dFim.isValid() ? dFim.format('HH:mm') : '';
+  const horario = horaIni && horaFim ? `${horaIni} – ${horaFim}` : horaIni;
+  const lab = evento?.laboratorio || 'Todos os laboratórios';
+  const tipo = evento?.tipo || 'Evento';
+  const titulo = evento?.titulo || evento?.title || 'Evento';
+
+  const texto =
+    `🛠️ *${titulo}* (${tipo})\n` +
+    `🧪 ${lab}\n` +
+    (dataFmt ? `🗓 ${dataFmt}${horario ? ` · ${horario}` : ''}\n` : '') +
+    `Veja no CronoLab: ${window.location.origin}/#/calendario${dataUrl ? `?date=${dataUrl}` : ''}`;
+
+  return enviarTextoWhatsApp(texto);
+}
+
+export function compartilharSelecionadosWhatsApp(aulasSelecionadas = [], eventosSelecionados = []) {
+  const itens = [
+    ...aulasSelecionadas.map((a) => {
+      const d = dayjs(a.start || a.dataInicio || a.data_inicio);
+      const lab = a.laboratorioSelecionado || a.laboratorio || 'Lab';
+      const hora = a.horario || a.horarioSlot || (d.isValid() ? d.format('HH:mm') : '');
+      const titulo = a.title || a.assunto || 'Aula';
+      return {
+        ts: d.isValid() ? d.valueOf() : 0,
+        linha: `📅 ${d.isValid() ? d.format('DD/MM') : ''} · ${hora} — *${titulo}* (${lab})`,
+      };
+    }),
+    ...eventosSelecionados.map((ev) => {
+      const d = dayjs(ev.start || ev.data_inicio);
+      const lab = ev.laboratorio || 'Todos os labs';
+      const hora = d.isValid() ? d.format('HH:mm') : '';
+      const titulo = ev.titulo || ev.title || 'Evento';
+      return {
+        ts: d.isValid() ? d.valueOf() : 0,
+        linha: `🛠️ ${d.isValid() ? d.format('DD/MM') : ''} · ${hora} — *${titulo}* (${ev.tipo || 'Evento'} · ${lab})`,
+      };
+    }),
+  ].sort((a, b) => a.ts - b.ts);
+
+  const texto =
+    `📋 *CronoLab — Itens Selecionados (${itens.length})*\n\n` +
+    itens.map((i) => i.linha).join('\n') +
+    `\n\nAcesse: ${window.location.origin}/#/calendario`;
+
+  return enviarTextoWhatsApp(texto);
 }

@@ -25,7 +25,7 @@ import isBetween from 'dayjs/plugin/isBetween';
 
 import { useLaboratorios } from '../../hooks/useLaboratorios';
 import useAtalhos from '../../hooks/useAtalhos';
-import { compartilharAulaWhatsApp, compartilharSemanaWhatsApp } from '../../utils/compartilharWhatsApp';
+import { compartilharAulaWhatsApp, compartilharSemanaWhatsApp, compartilharSelecionadosWhatsApp } from '../../utils/compartilharWhatsApp';
 import { supabase } from '../../supabaseConfig';
 import { toast } from 'sonner';
 
@@ -1376,6 +1376,20 @@ function CalendarioCronograma({ userInfo }) {
                                     }}
                                 >
                                     Editar Eventos ({selectedEventosIds.length})
+                                </Button>
+                                <Button 
+                                    size="small" 
+                                    variant="outlined" 
+                                    color="success" 
+                                    startIcon={<ShareIcon />} 
+                                    disabled={(selectedAulasIds.length + selectedEventosIds.length) === 0} 
+                                    onClick={() => {
+                                        const aulasSel = aulas.filter(a => selectedAulasIds.includes(a.id));
+                                        const eventosSel = eventos.filter(ev => selectedEventosIds.includes(ev.id));
+                                        compartilharSelecionadosWhatsApp(aulasSel, eventosSel);
+                                    }}
+                                >
+                                    Compartilhar ({selectedAulasIds.length + selectedEventosIds.length})
                                 </Button>
                                 <Button 
                                     size="small" 

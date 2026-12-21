@@ -3,9 +3,10 @@ import {
     Paper, Box, Typography, Collapse, Divider, Tooltip, IconButton, Menu, MenuItem, Chip,
     ButtonBase, Checkbox, ListItemIcon, ListItemText, SwipeableDrawer, Button, useMediaQuery, useTheme
 } from '@mui/material';
-import { MoreVert as MoreVertIcon, Edit as EditIcon, Delete as DeleteIcon, Close as CloseIcon } from '@mui/icons-material';
+import { MoreVert as MoreVertIcon, Edit as EditIcon, Delete as DeleteIcon, Close as CloseIcon, Share as ShareIcon } from '@mui/icons-material';
 import dayjs from 'dayjs';
 import { useLaboratorios } from '../hooks/useLaboratorios';
+import { compartilharEventoWhatsApp } from '../utils/compartilharWhatsApp';
 
 const EVENT_COLORS = {
     'Manutenção': '#f44336',
@@ -104,6 +105,10 @@ const EventoCard = ({ evento, onEdit, onDelete, isCoordenador, isSelectionMode, 
                         <MenuItem onClick={handleEditClick}>
                             <ListItemIcon><EditIcon fontSize="small" /></ListItemIcon>
                             <ListItemText primary="Editar" />
+                        </MenuItem>
+                        <MenuItem onClick={() => { compartilharEventoWhatsApp(evento); handleMenuClose(); }}>
+                            <ListItemIcon><ShareIcon fontSize="small" /></ListItemIcon>
+                            <ListItemText primary="Compartilhar no WhatsApp" />
                         </MenuItem>
                         <MenuItem onClick={handleDeleteClick} sx={{ color: 'error.main' }}>
                             <ListItemIcon><DeleteIcon fontSize="small" sx={{ color: 'error.main' }} /></ListItemIcon>
@@ -223,6 +228,9 @@ const EventoCard = ({ evento, onEdit, onDelete, isCoordenador, isSelectionMode, 
                 {evento.laboratorio && <Typography variant="body2"><strong>Laboratório:</strong> {evento.laboratorio}</Typography>}
                 {evento.criado_por_nome && <Typography variant="body2" color="text.secondary"><strong>Criado por:</strong> {evento.criado_por_nome}</Typography>}
                 {evento.descricao && <Typography variant="body2"><strong>Descrição:</strong> {evento.descricao}</Typography>}
+                <Button fullWidth variant="outlined" startIcon={<ShareIcon />} onClick={() => compartilharEventoWhatsApp(evento)}>
+                    Compartilhar no WhatsApp
+                </Button>
                 {isCoordenador && (
                     <>
                         <Divider sx={{ my: 0.5 }} />
