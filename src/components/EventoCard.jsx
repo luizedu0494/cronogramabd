@@ -26,8 +26,13 @@ const EventoCard = ({ evento, onEdit, onDelete, isCoordenador, isSelectionMode, 
     const { porNome: labsPorNome } = useLaboratorios();
     const openMenu = Boolean(anchorEl);
 
+    const labsList = (evento.laboratorios && evento.laboratorios.length > 0)
+        ? evento.laboratorios
+        : (evento.laboratorio ? [evento.laboratorio] : []);
     const labObj = evento.laboratorio && labsPorNome ? labsPorNome.get(String(evento.laboratorio).trim().toLowerCase()) : null;
-    const labSigla = labObj?.sigla || (evento.laboratorio ? evento.laboratorio.slice(0, 10) : '');
+    const labSigla = labsList.length > 1
+        ? labsList.map((ln) => labsPorNome?.get(String(ln).trim().toLowerCase())?.sigla || ln.slice(0, 8)).join(' + ')
+        : (labObj?.sigla || (evento.laboratorio ? evento.laboratorio.slice(0, 10) : ''));
     const labDesativado = labObj && labObj.ativo === false;
 
     const handleMenuClick = (event) => {
@@ -160,14 +165,23 @@ const EventoCard = ({ evento, onEdit, onDelete, isCoordenador, isSelectionMode, 
                         <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
                             {horarioCompleto}
                         </Typography>
-                        {evento.laboratorio && (
-                            <Chip
-                                label={labDesativado ? `${evento.laboratorio} (Desativado)` : evento.laboratorio}
-                                size="small"
-                                variant="outlined"
-                                color={labDesativado ? 'default' : 'primary'}
-                                sx={{ fontSize: '0.68rem', height: 20, mb: 0.3 }}
-                            />
+                        {labsList.length > 0 && (
+                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mb: 0.3 }}>
+                                {labsList.map((labNomeItem) => {
+                                    const infoItem = labsPorNome ? labsPorNome.get(String(labNomeItem).trim().toLowerCase()) : null;
+                                    const desativadoItem = infoItem && infoItem.ativo === false;
+                                    return (
+                                        <Chip
+                                            key={labNomeItem}
+                                            label={desativadoItem ? `${labNomeItem} (Desativado)` : labNomeItem}
+                                            size="small"
+                                            variant="outlined"
+                                            color={desativadoItem ? 'default' : 'primary'}
+                                            sx={{ fontSize: '0.68rem', height: 20 }}
+                                        />
+                                    );
+                                })}
+                            </Box>
                         )}
                         {evento.descricao && (
                             <Tooltip title={evento.descricao}>

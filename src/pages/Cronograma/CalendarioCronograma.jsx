@@ -1816,10 +1816,7 @@ function CalendarioCronograma({ userInfo }) {
                         if (!aulasPorDia[k]) aulasPorDia[k] = [];
                         aulasPorDia[k].push(a);
                     });
-                    const eventosAgrupados = agruparAulasPorGrupo(eventosFiltrados).map((ev) => ({
-                        ...ev,
-                        laboratorio: (ev.laboratorios?.length > 1) ? ev.laboratorios.join(' + ') : ev.laboratorio,
-                    }));
+                    const eventosAgrupados = agruparAulasPorGrupo(eventosFiltrados);
                     const eventosPorDia = {};
                     eventosAgrupados.forEach((ev) => {
                         const k = dayjs(ev.start).format('YYYY-MM-DD');
