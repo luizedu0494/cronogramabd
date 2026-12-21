@@ -1073,13 +1073,13 @@ function CalendarioCronograma({ userInfo }) {
     const handleExcluirEventoComDesfazer = async (evento) => {
         if (!evento?.id) return;
         try {
-            const { data: rawEvento } = await supabase
+            const idsExcluir = (evento.grupoIds && evento.grupoIds.length > 0) ? evento.grupoIds : [evento.id];
+            const { data: rawEventos } = await supabase
                 .from('eventos_manutencao')
                 .select('*')
-                .eq('id', evento.id)
-                .maybeSingle();
+                .in('id', idsExcluir);
 
-            const { error: delErr } = await supabase.from('eventos_manutencao').delete().eq('id', evento.id);
+            const { error: delErr } = await supabase.from('eventos_manutencao').delete().in('id', idsExcluir);
             if (delErr) {
                 toast.error('Não foi possível excluir o evento.');
                 return;
@@ -1088,11 +1088,11 @@ function CalendarioCronograma({ userInfo }) {
 
             toast('Evento excluído', {
                 duration: 8000,
-                action: rawEvento
+                action: rawEventos && rawEventos.length > 0
                     ? {
                         label: 'Desfazer',
                         onClick: async () => {
-                            const { error: insErr } = await supabase.from('eventos_manutencao').insert(rawEvento);
+                            const { error: insErr } = await supabase.from('eventos_manutencao').insert(rawEventos);
                             if (insErr) {
                                 toast.error('Não foi possível restaurar o evento.');
                                 return;
@@ -1816,8 +1816,12 @@ function CalendarioCronograma({ userInfo }) {
                         if (!aulasPorDia[k]) aulasPorDia[k] = [];
                         aulasPorDia[k].push(a);
                     });
+                    const eventosAgrupados = agruparAulasPorGrupo(eventosFiltrados).map((ev) => ({
+                        ...ev,
+                        laboratorio: (ev.laboratorios?.length > 1) ? ev.laboratorios.join(' + ') : ev.laboratorio,
+                    }));
                     const eventosPorDia = {};
-                    eventosFiltrados.forEach((ev) => {
+                    eventosAgrupados.forEach((ev) => {
                         const k = dayjs(ev.start).format('YYYY-MM-DD');
                         if (!eventosPorDia[k]) eventosPorDia[k] = [];
                         eventosPorDia[k].push(ev);

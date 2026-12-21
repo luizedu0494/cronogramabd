@@ -466,7 +466,25 @@ function ProporEventoForm({ userInfo, currentUser, initialDate, onSuccess, onCan
                 const candidateUid = currentUser?.uid || currentUser?.id || userInfo?.uid;
                 const verifiedUid = await userService.resolveValidUserUid(candidateUid);
 
+                const contagemPorSlot = {};
+                eventosParaConfirmar.forEach((ev) => {
+                    const k = `${ev.dataInicio.toISOString()}|${ev.horarioSlotString || ''}`;
+                    contagemPorSlot[k] = (contagemPorSlot[k] || 0) + 1;
+                });
+                const grupoPorSlot = {};
+                Object.entries(contagemPorSlot).forEach(([k, qtd]) => {
+                    if (qtd > 1) {
+                        grupoPorSlot[k] = (typeof crypto !== 'undefined' && crypto.randomUUID)
+                            ? crypto.randomUUID()
+                            : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+                                const r = (Math.random() * 16) | 0;
+                                return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+                            });
+                    }
+                });
+
                 for (const ev of eventosParaConfirmar) {
+                    const slotKey = `${ev.dataInicio.toISOString()}|${ev.horarioSlotString || ''}`;
                     const finalData = {
                         titulo: ev.titulo,
                         descricao: ev.descricao || '',
@@ -475,6 +493,7 @@ function ProporEventoForm({ userInfo, currentUser, initialDate, onSuccess, onCan
                         data_inicio: ev.dataInicio.toISOString(),
                         data_fim: ev.dataFim.toISOString(),
                         horario_slot: ev.horarioSlotString,
+                        grupo_id: grupoPorSlot[slotKey] || null,
                         criado_por_uid: verifiedUid,
                         criado_por_nome: ev.criadoPorNome || 'Usuário',
                         created_at: new Date().toISOString(),

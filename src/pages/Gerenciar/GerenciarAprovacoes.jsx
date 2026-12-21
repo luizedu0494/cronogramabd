@@ -19,6 +19,7 @@ import 'dayjs/locale/pt-br';
 import { supabase } from '../../supabaseConfig';
 import { LISTA_CURSOS } from '../../constants/cursos';
 import { autoRejeitarPendentesConflitantes } from '../../utils/conflitoUtils';
+import { agruparAulasPorGrupo } from '../../utils/agruparAulasGrupo';
 import useAtalhos from '../../hooks/useAtalhos';
 import { toast } from 'sonner';
 
@@ -113,7 +114,7 @@ function AulaCard({ aula, onAction, processando, isSelected, onClick, temConflit
                 />
             </Box>
             <Typography color="text.secondary" variant="body2" sx={{ fontWeight: 500, mb: 1 }}>
-                🏛️ <strong>{aula.laboratorio || aula.laboratorioSelecionado || '—'}</strong> &nbsp;|&nbsp; 🎓 {cursosLabel}
+                🏛️ <strong>{(aula.laboratorios?.length > 1) ? aula.laboratorios.join(' + ') : (aula.laboratorio || aula.laboratorioSelecionado || '—')}</strong> &nbsp;|&nbsp; 🎓 {cursosLabel}
             </Typography>
             <Box display="flex" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
@@ -276,7 +277,7 @@ function GerenciarAprovacoes() {
                 .order('created_at', { ascending: true });
 
             if (error) throw error;
-            setPendentesGlobal((data || []).map(a => {
+            const mapeadas = (data || []).map(a => {
                 const cursosRel = Array.isArray(a.aula_cursos) ? a.aula_cursos.map(ac => ac.curso) : [];
                 const cursosFinal = (a.cursos && a.cursos.length) ? a.cursos : cursosRel;
                 return {
@@ -286,7 +287,8 @@ function GerenciarAprovacoes() {
                     horarioSlotString: a.horario_slot,
                     propostoPorNome: a.proposto_por_nome
                 };
-            }));
+            });
+            setPendentesGlobal(agruparAulasPorGrupo(mapeadas));
         } catch (err) {
             console.error(err);
         } finally {
@@ -461,17 +463,23 @@ function GerenciarAprovacoes() {
                     : `[MOTIVO REJEIÇÃO]: ${motivoRejeicao.trim()}`;
             }
 
-            await supabase.from('aulas').update(updatePayload).eq('id', aula.id);
+            const idsGrupo = (aula.grupoIds && aula.grupoIds.length > 0) ? aula.grupoIds : [aula.id];
+            await supabase.from('aulas').update(updatePayload).in('id', idsGrupo);
 
             if (acao === 'aprovada') {
-                await autoRejeitarPendentesConflitantes({
-                    laboratorioSelecionado: aula.laboratorioSelecionado,
-                    dataInicio: aula.dataInicio,
-                    dataFim: aula.dataFim,
-                    horarioSlotString: aula.horarioSlotString,
-                    assuntoAgendamento: aula.assunto,
-                    idAgendamentoIgnorar: aula.id,
-                });
+                const labsParaChecar = (aula.laboratorios && aula.laboratorios.length > 0)
+                    ? aula.laboratorios
+                    : [aula.laboratorioSelecionado];
+                for (const labItem of labsParaChecar) {
+                    await autoRejeitarPendentesConflitantes({
+                        laboratorioSelecionado: labItem,
+                        dataInicio: aula.dataInicio,
+                        dataFim: aula.dataFim,
+                        horarioSlotString: aula.horarioSlotString,
+                        assuntoAgendamento: aula.assunto,
+                        idAgendamentoIgnorar: aula.id,
+                    });
+                }
             }
             if (acao === 'aprovada') {
                 toast.success(`Aula "${aula.assunto}" aprovada!`, {
@@ -483,8 +491,10 @@ function GerenciarAprovacoes() {
                                 await supabase
                                     .from('aulas')
                                     .update({ status: 'pendente', updated_at: new Date().toISOString() })
-                                    .eq('id', aula.id);
-                                await supabase.rpc('cancelar_notificacao_pendente', { p_aula_id: aula.id }).catch(() => {});
+                                    .in('id', idsGrupo);
+                                for (const idItem of idsGrupo) {
+                                    await supabase.rpc('cancelar_notificacao_pendente', { p_aula_id: idItem }).catch(() => {});
+                                }
                                 toast.info('Aprovação desfeita.');
                                 fetchPendentes();
                             } catch {
@@ -697,8 +707,8 @@ function GerenciarAprovacoes() {
 
                                 <Grid container spacing={2}>
                                     <Grid size={{ xs: 12, sm: 6 }}>
-                                        <Typography variant="body2" color="text.secondary">Laboratório</Typography>
-                                        <Typography variant="body1" fontWeight="bold">🏛️ {aulaSelecionada.laboratorioSelecionado || '—'}</Typography>
+                                        <Typography variant="body2" color="text.secondary">Laboratório(s)</Typography>
+                                        <Typography variant="body1" fontWeight="bold">🏛️ {(aulaSelecionada.laboratorios?.length > 1) ? aulaSelecionada.laboratorios.join(' + ') : (aulaSelecionada.laboratorioSelecionado || '—')}</Typography>
                                     </Grid>
                                     <Grid size={{ xs: 12, sm: 6 }}>
                                         <Typography variant="body2" color="text.secondary">Solicitado por</Typography>

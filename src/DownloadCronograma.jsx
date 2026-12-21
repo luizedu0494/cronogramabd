@@ -280,7 +280,7 @@ function DownloadCronograma() {
         const { inicio, fim, labelSufixo } = calcularIntervalo();
 
         try {
-            const [aulasBrutas, eventos] = await Promise.all([
+            const [aulasBrutas, eventosBrutos] = await Promise.all([
                 buscarAulas(inicio, fim),
                 buscarEventos(inicio, fim),
             ]);
@@ -288,6 +288,11 @@ function DownloadCronograma() {
             const aulas = agruparAulasPorGrupo(aulasBrutas).map((a) => ({
                 ...a,
                 laboratorioSelecionado: (a.laboratorios?.length > 1) ? a.laboratorios.join(', ') : a.laboratorioSelecionado,
+            }));
+
+            const eventos = agruparAulasPorGrupo(eventosBrutos).map((ev) => ({
+                ...ev,
+                laboratorio: (ev.laboratorios?.length > 1) ? ev.laboratorios.join(', ') : ev.laboratorio,
             }));
 
             const todosItens = [...aulas, ...eventos];
