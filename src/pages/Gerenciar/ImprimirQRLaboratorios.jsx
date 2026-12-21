@@ -130,23 +130,25 @@ export default function ImprimirQRLaboratorios() {
           '@media print': { display: 'none !important' },
         }}
       >
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          justifyContent="space-between"
-          alignItems={{ xs: 'stretch', sm: 'center' }}
-          spacing={2}
-        >
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
           <Box>
             <Typography variant="h5" fontWeight={700} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <QrCode2Icon color="primary" /> Central de QR Codes & Painéis de TV
             </Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
               Copie os links prontos para TVs/tablets ou imprima os QR Codes (1 folha A4 por laboratório ativo).
             </Typography>
           </Box>
 
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }} flexWrap="wrap">
-            <FormControl size="small" sx={{ minWidth: 200 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: { xs: 'column', md: 'row' },
+              gap: 2,
+              alignItems: { xs: 'stretch', md: 'center' },
+            }}
+          >
+            <FormControl size="small" sx={{ minWidth: { md: 220 }, flex: { md: '0 1 240px' } }}>
               <InputLabel shrink>Setor / Tipo</InputLabel>
               <Select
                 value={tipoFiltro}
@@ -163,7 +165,7 @@ export default function ImprimirQRLaboratorios() {
               </Select>
             </FormControl>
 
-            <FormControl size="small" sx={{ minWidth: 260 }}>
+            <FormControl size="small" sx={{ minWidth: { md: 280 }, flex: { md: '1 1 320px' } }}>
               <InputLabel shrink>Destino do QR Code</InputLabel>
               <Select
                 value={destino}
@@ -183,11 +185,12 @@ export default function ImprimirQRLaboratorios() {
               startIcon={<PrintIcon />}
               onClick={() => window.print()}
               disabled={isLoading || labsAtivos.length === 0}
+              sx={{ flexShrink: 0, height: 40, px: 2.5 }}
             >
-              Imprimir todos ({labsAtivos.length})
+              Imprimir todos ({labsAtivos.length + (incluirQrSetor ? 1 : 0)})
             </Button>
-          </Stack>
-        </Stack>
+          </Box>
+        </Box>
 
         <Box
           sx={{
@@ -215,8 +218,18 @@ export default function ImprimirQRLaboratorios() {
               </Typography>
             </Box>
           </Box>
-          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+          <Box
+            sx={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 1.5,
+              alignItems: 'center',
+              justifyContent: { xs: 'flex-start', md: 'flex-end' },
+              flexShrink: 0,
+            }}
+          >
             <FormControlLabel
+              sx={{ mr: 0.5 }}
               control={
                 <Checkbox
                   size="small"
@@ -246,7 +259,7 @@ export default function ImprimirQRLaboratorios() {
             >
               Abrir Painel TV
             </Button>
-          </Stack>
+          </Box>
         </Box>
       </Paper>
 
