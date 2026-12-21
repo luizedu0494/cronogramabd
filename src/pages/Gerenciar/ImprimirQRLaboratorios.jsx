@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Container,
   Paper,
@@ -46,7 +46,10 @@ export default function ImprimirQRLaboratorios() {
   const [destino, setDestino] = useState('disponibilidade');
   const [qrs, setQrs] = useState({});
 
-  const labsAtivos = (labs || []).filter((l) => l.ativo !== false);
+  const labsAtivos = useMemo(
+    () => (labs || []).filter((l) => l.ativo !== false),
+    [labs]
+  );
 
   useEffect(() => {
     let cancelado = false;
