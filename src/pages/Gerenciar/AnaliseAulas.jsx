@@ -30,8 +30,9 @@ import {
     ArcElement
 } from 'chart.js';
 import { LISTA_CURSOS } from '../../constants/cursos';
-import { LISTA_LABORATORIOS } from '../../constants/laboratorios';
+import { useLaboratorios } from '../../hooks/useLaboratorios';
 import { CURSO_COLORS } from '../../constants/cursoColors';
+import { agruparAulasPorGrupo } from '../../utils/agruparAulasGrupo';
 import HeatmapOcupacao from '../../components/HeatmapOcupacao';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
@@ -42,6 +43,7 @@ ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend,
 const PIE_CHART_COLORS = ['#42a5f5', '#ab47bc', '#ffa726', '#66bb6a', '#ef5350', '#26c6da', '#78909c'];
 
 function AnaliseAulas() {
+    const { laboratorios } = useLaboratorios();
     const [propostas, setPropostas] = useState([]);
     const [aulas, setAulas] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -93,7 +95,7 @@ function AnaliseAulas() {
         setLoading(true);
         setError(null);
         try {
-            let queryRef = supabase.from('aulas').select('*');
+            let queryRef = supabase.from('aulas').select('*, aula_cursos(curso)');
 
             if (laboratoriosFiltro.length > 0) {
                 queryRef = queryRef.in('laboratorio', laboratoriosFiltro);
@@ -139,6 +141,8 @@ function AnaliseAulas() {
             let listaCompleta = (data || []).map(a => ({
                 id: a.id,
                 ...a,
+                cursos: a.aula_cursos?.map(ac => ac.curso) || a.cursos || [],
+                tipoAtividade: a.tipo_atividade || a.tipoAtividade || 'Não especificado',
                 laboratorioSelecionado: a.laboratorio,
                 horarioSlotString: a.horario_slot,
                 dataInicio: a.data_inicio,
@@ -180,13 +184,14 @@ function AnaliseAulas() {
 
     useEffect(() => {
         if (propostas.length > 0) {
+            const propostasUnicas = agruparAulasPorGrupo(propostas);
             const countsStatus = {
                 'Aprovada': 0,
                 'Pendente': 0,
                 'Rejeitada': 0
             };
 
-            propostas.forEach(p => {
+            propostasUnicas.forEach(p => {
                 const st = p.status ? p.status.charAt(0).toUpperCase() + p.status.slice(1) : 'Indefinido';
                 if (countsStatus.hasOwnProperty(st)) {
                     countsStatus[st]++;
@@ -209,6 +214,7 @@ function AnaliseAulas() {
 
     useEffect(() => {
         if (aulas.length > 0) {
+            const aulasUnicas = agruparAulasPorGrupo(aulas);
             const counts = {
                 aulasPorEntidade: {}, // NOVO: Contador unificado
                 tipoAtividade: {},
@@ -218,7 +224,14 @@ function AnaliseAulas() {
                 porMes: {}
             };
 
+            // Contagem por laboratório usa linhas individuais (cada lab usado = 1 uso do lab)
             aulas.forEach(aula => {
+                const lab = aula.laboratorioSelecionado || aula.laboratorio || 'Não especificado';
+                counts.porLaboratorio[lab] = (counts.porLaboratorio[lab] || 0) + 1;
+            });
+
+            // Contagens gerais usam aulas únicas (agrupadas por grupo_id)
+            aulasUnicas.forEach(aula => {
                 const cursosDaAula = aula.cursos || [];
                 const rawDate = aula.dataInicio || aula.data_inicio;
                 const dataInicio = rawDate?.toDate ? dayjs(rawDate.toDate()) : (rawDate ? dayjs(rawDate) : null);
@@ -229,16 +242,13 @@ function AnaliseAulas() {
                     const cursoLabel = cursoInfo ? cursoInfo.label : cursosDaAula[0];
                     counts.aulasPorEntidade[cursoLabel] = (counts.aulasPorEntidade[cursoLabel] || 0) + 1;
                 } else if (cursosDaAula.length > 1) {
-                    const combinacaoLabel = cursosDaAula.sort().map(id => LISTA_CURSOS.find(c => c.value === id)?.label || id).join(' & ');
+                    const combinacaoLabel = [...cursosDaAula].sort().map(id => LISTA_CURSOS.find(c => c.value === id)?.label || id).join(' & ');
                     counts.aulasPorEntidade[combinacaoLabel] = (counts.aulasPorEntidade[combinacaoLabel] || 0) + 1;
                 }
                 // --- FIM DA LÓGICA UNIFICADA ---
 
-                const tipo = aula.tipoAtividade || 'Não especificado';
+                const tipo = aula.tipoAtividade || aula.tipo_atividade || 'Não especificado';
                 counts.tipoAtividade[tipo] = (counts.tipoAtividade[tipo] || 0) + 1;
-
-                const lab = aula.laboratorioSelecionado || aula.laboratorio || 'Não especificado';
-                counts.porLaboratorio[lab] = (counts.porLaboratorio[lab] || 0) + 1;
 
                 if (dataInicio && dataInicio.isValid()) {
                     const diaIndex = dataInicio.day();
@@ -331,9 +341,10 @@ function AnaliseAulas() {
 
         // --- GRÁFICOS DE PROVAS ---
         const provas = aulas.filter(a => a.isProva);
-        setTotalProvas(provas.length);
+        const provasUnicas = agruparAulasPorGrupo(provas);
+        setTotalProvas(provasUnicas.length);
 
-        if (provas.length > 0) {
+        if (provasUnicas.length > 0) {
             const mesesOrdem = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
             const porCurso = {};
@@ -341,6 +352,11 @@ function AnaliseAulas() {
             const porLab   = {};
 
             provas.forEach(prova => {
+                const lab = prova.laboratorioSelecionado || prova.laboratorio || 'N/A';
+                porLab[lab] = (porLab[lab] || 0) + 1;
+            });
+
+            provasUnicas.forEach(prova => {
                 const rawDate = prova.dataInicio || prova.data_inicio;
                 const dataProva = rawDate?.toDate ? dayjs(rawDate.toDate()) : (rawDate ? dayjs(rawDate) : null);
                 const cursosDaProva = prova.cursos || [];
@@ -359,10 +375,6 @@ function AnaliseAulas() {
                     const mes = dataProva.format('MMMM').toLowerCase();
                     porMes[mes] = (porMes[mes] || 0) + 1;
                 }
-
-                // por laboratório
-                const lab = prova.laboratorioSelecionado || prova.laboratorio || 'N/A';
-                porLab[lab] = (porLab[lab] || 0) + 1;
             });
 
             // Gráfico provas por curso
@@ -543,7 +555,7 @@ function AnaliseAulas() {
                                     }
                                 }}
                             >
-                                {LISTA_LABORATORIOS.map(l => <MenuItem key={l.id} value={l.name}>{l.name}</MenuItem>)}
+                                {laboratorios.map(l => <MenuItem key={l.id || l.name} value={l.name}>{l.name}</MenuItem>)}
                             </Select>
                         </FormControl>
                     </Grid>

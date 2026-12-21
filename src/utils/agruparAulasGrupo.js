@@ -50,3 +50,36 @@ export function contarAulasUnicas(aulas = []) {
   });
   return chaves.size;
 }
+
+export function agruparLogsPorGrupo(logs = []) {
+  const resultado = [];
+  const porChave = new Map();
+
+  for (const log of logs || []) {
+    const item = log.aula || log.payload?.item || log.payload?.aula || log.payload || {};
+    const grupoId = item?.grupo_id || log.grupo_id || null;
+    const titulo = String(item?.assunto || item?.disciplina || item?.titulo || item?.title || '').trim().toLowerCase();
+    const ts = log.timestamp ? new Date(log.timestamp) : (log.created_at ? new Date(log.created_at) : null);
+    const minuto = ts && !Number.isNaN(ts.getTime()) ? Math.floor(ts.getTime() / 60000) : '';
+    const lab = item?.laboratorioSelecionado || item?.laboratorio || log.laboratorio || '';
+
+    const chave = grupoId
+      ? `g:${grupoId}`
+      : (titulo ? `t:${titulo}:${minuto}` : `id:${log.id}`);
+
+    const existente = porChave.get(chave);
+    if (!existente) {
+      const novo = {
+        ...log,
+        aula: item,
+        laboratorios: lab ? [lab] : [],
+      };
+      porChave.set(chave, novo);
+      resultado.push(novo);
+    } else if (lab && !existente.laboratorios.includes(lab)) {
+      existente.laboratorios.push(lab);
+    }
+  }
+
+  return resultado;
+}

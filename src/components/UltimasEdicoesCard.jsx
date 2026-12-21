@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTheme } from '@mui/material/styles';
 import { getStatusChip } from '../utils/statusChipUtils';
 import { formatarCursos } from '../utils/cursoUtils';
+import { agruparLogsPorGrupo } from '../utils/agruparAulasGrupo';
 
 const UltimasEdicoesCard = () => {
     const [logsAulas, setLogsAulas] = useState([]);
@@ -43,8 +44,12 @@ const UltimasEdicoesCard = () => {
                     };
                 });
 
-                const aulasEditadas = todos.filter(l => l.aula && !l.aula.isRevisao && l.collection !== 'eventos_manutencao').slice(0, 5);
-                const revisoesEditadas = todos.filter(l => l.aula && (l.aula.isRevisao === true || l.aula.is_revisao === true)).slice(0, 5);
+                const aulasEditadas = agruparLogsPorGrupo(
+                    todos.filter(l => l.aula && !l.aula.isRevisao && !l.aula.is_revisao && l.collection !== 'eventos_manutencao')
+                ).slice(0, 5);
+                const revisoesEditadas = agruparLogsPorGrupo(
+                    todos.filter(l => l.aula && (l.aula.isRevisao === true || l.aula.is_revisao === true))
+                ).slice(0, 5);
 
                 setLogsAulas(aulasEditadas);
                 setLogsRevisoes(revisoesEditadas);

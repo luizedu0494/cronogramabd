@@ -2,15 +2,16 @@ import React, { useMemo } from 'react';
 import { Box, Paper, Typography, Tooltip, Grid, Chip } from '@mui/material';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
-import { LISTA_LABORATORIOS } from '../constants/laboratorios';
+import { useLaboratorios } from '../hooks/useLaboratorios';
 import { BLOCOS_HORARIO } from '../constants/horarios';
 import { predictionService } from '../services/predictionService';
 
 export default function HeatmapOcupacao({ aulas = [] }) {
+  const { laboratorios } = useLaboratorios();
   // Matriz de ocupação: Lab x Bloco de Horário
   const { matrizOcupacao, previsaoDemanda, horariosPico } = useMemo(() => {
     const matriz = {};
-    LISTA_LABORATORIOS.forEach(lab => {
+    laboratorios.forEach(lab => {
       matriz[lab.name] = {};
       BLOCOS_HORARIO.forEach(bloco => {
         matriz[lab.name][bloco.value] = 0;
@@ -30,11 +31,11 @@ export default function HeatmapOcupacao({ aulas = [] }) {
       }
     });
 
-    const previsao = predictionService.calcularPrevisaoOcupacao(aulas, LISTA_LABORATORIOS);
+    const previsao = predictionService.calcularPrevisaoOcupacao(aulas, laboratorios);
     const picos = predictionService.detectarHorariosDePico(aulas);
 
     return { matrizOcupacao: matriz, previsaoDemanda: previsao, horariosPico: picos };
-  }, [aulas]);
+  }, [aulas, laboratorios]);
 
   const getColorByIntensity = (count) => {
     if (count === 0) return 'rgba(230, 235, 240, 0.4)';
@@ -108,7 +109,7 @@ export default function HeatmapOcupacao({ aulas = [] }) {
           </Box>
 
           {/* Linhas dos Laboratórios */}
-          {LISTA_LABORATORIOS.slice(0, 12).map(lab => (
+          {laboratorios.map(lab => (
             <Box key={lab.name} display="flex" alignItems="center" mb={0.8}>
               <Typography variant="body2" fontWeight={500} sx={{ width: 180, pr: 1 }} noWrap title={lab.name}>
                 {lab.name}

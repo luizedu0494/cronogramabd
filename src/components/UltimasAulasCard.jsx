@@ -10,6 +10,7 @@ import { Clock, BookOpen, Users, FlaskConical } from 'lucide-react';
 import dayjs from 'dayjs';
 import { getStatusChip } from '../utils/statusChipUtils';
 import { formatarCursos } from '../utils/cursoUtils';
+import { agruparAulasPorGrupo } from '../utils/agruparAulasGrupo';
 
 dayjs.locale('pt-br');
 
@@ -45,8 +46,9 @@ const UltimasAulasCard = () => {
                     propostoPorNome: item.proposto_por_nome
                 }));
 
-                setAulasNormais(all.filter(a => !a.isRevisao).slice(0, 5));
-                setRevisoes(all.filter(a => a.isRevisao === true).slice(0, 5));
+                const grouped = agruparAulasPorGrupo(all);
+                setAulasNormais(grouped.filter(a => !a.isRevisao).slice(0, 5));
+                setRevisoes(grouped.filter(a => a.isRevisao === true).slice(0, 5));
                 setError(null);
             } catch (err) {
                 console.error("Erro ao carregar últimas aulas:", err);
@@ -89,7 +91,11 @@ const UltimasAulasCard = () => {
                     </Box>
                     <Box display="flex" alignItems="center" mb={0.3}>
                         <FlaskConical size={13} style={{ marginRight: 4, color: theme.palette.text.secondary }} />
-                        <Typography variant="caption" color="text.secondary">{aula.laboratorioSelecionado || aula.laboratorio || 'Lab não definido'}</Typography>
+                        <Typography variant="caption" color="text.secondary">
+                            {aula.laboratorios?.length > 1
+                                ? aula.laboratorios.join(', ')
+                                : (aula.laboratorioSelecionado || aula.laboratorio || 'Lab não definido')}
+                        </Typography>
                     </Box>
                     <Box display="flex" alignItems="center" gap={0.5} flexWrap="wrap">
                         <Clock size={13} style={{ color: theme.palette.text.secondary }} />

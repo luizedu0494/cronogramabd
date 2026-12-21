@@ -8,7 +8,8 @@ import { Bar, Pie } from 'react-chartjs-2';
 import {
     Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend, ArcElement
 } from 'chart.js';
-import { LISTA_LABORATORIOS } from '../../constants/laboratorios';
+import { useLaboratorios } from '../../hooks/useLaboratorios';
+import { agruparAulasPorGrupo } from '../../utils/agruparAulasGrupo';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
 
@@ -27,6 +28,7 @@ const EVENT_COLORS = {
 const PIE_CHART_COLORS = ['#ef5350', '#ffa726', '#42a5f5', '#ab47bc', '#78909c', '#26c6da', '#66bb6a'];
 
 function AnaliseEventos() {
+    const { laboratorios } = useLaboratorios();
     const [eventos, setEventos] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -91,6 +93,7 @@ function AnaliseEventos() {
 
     useEffect(() => {
         if (eventos.length > 0) {
+            const eventosUnicos = agruparAulasPorGrupo(eventos);
             const counts = {
                 porTipo: {},
                 porLaboratorio: {},
@@ -98,15 +101,19 @@ function AnaliseEventos() {
             };
 
             eventos.forEach(evento => {
+                const lab = evento.laboratorio || 'Todos';
+                counts.porLaboratorio[lab] = (counts.porLaboratorio[lab] || 0) + 1;
+            });
+
+            eventosUnicos.forEach(evento => {
                 const tipo = evento.tipo || 'Outro';
                 counts.porTipo[tipo] = (counts.porTipo[tipo] || 0) + 1;
 
-                const lab = evento.laboratorio || 'Todos';
-                counts.porLaboratorio[lab] = (counts.porLaboratorio[lab] || 0) + 1;
-
-                const dataInicio = dayjs(evento.dataInicio);
-                const mes = dataInicio.format('MMMM');
-                counts.porMes[mes] = (counts.porMes[mes] || 0) + 1;
+                const dataInicio = dayjs(evento.dataInicio || evento.data_inicio);
+                if (dataInicio.isValid()) {
+                    const mes = dataInicio.format('MMMM');
+                    counts.porMes[mes] = (counts.porMes[mes] || 0) + 1;
+                }
             });
 
             setChartDataPorTipo({
@@ -192,8 +199,8 @@ function AnaliseEventos() {
                                     );
                                 }}
                             >
-                                {LISTA_LABORATORIOS.map((lab) => (
-                                    <MenuItem key={lab.id} value={lab.name}>{lab.name}</MenuItem>
+                                {laboratorios.map((lab) => (
+                                    <MenuItem key={lab.id || lab.name} value={lab.name}>{lab.name}</MenuItem>
                                 ))}
                             </Select>
                         </FormControl>

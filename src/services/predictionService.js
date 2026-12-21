@@ -13,30 +13,33 @@ class PredictionService {
 
     const contagemPorLab = {};
     laboratorios.forEach(lab => {
-      contagemPorLab[lab.id || lab.nome] = 0;
+      const chave = lab.name || lab.nome || lab.id;
+      if (chave) contagemPorLab[chave] = 0;
     });
 
     aulas.forEach(aula => {
-      const labName = aula.laboratorioSelecionado;
-      if (contagemPorLab[labName] !== undefined) {
+      const labName = aula.laboratorio || aula.laboratorioSelecionado;
+      if (labName && contagemPorLab[labName] !== undefined) {
         contagemPorLab[labName] += 1;
       }
     });
 
     const totalAulas = aulas.length;
-    return Object.entries(contagemPorLab).map(([lab, count]) => {
-      const porcentagem = totalAulas > 0 ? Math.round((count / totalAulas) * 100) : 0;
-      let nivelRisco = 'Baixo';
-      if (porcentagem > 70) nivelRisco = 'Crítico';
-      else if (porcentagem > 40) nivelRisco = 'Moderado';
+    return Object.entries(contagemPorLab)
+      .map(([lab, count]) => {
+        const porcentagem = totalAulas > 0 ? Math.round((count / totalAulas) * 100) : 0;
+        let nivelRisco = 'Baixo';
+        if (porcentagem > 70) nivelRisco = 'Crítico';
+        else if (porcentagem > 40) nivelRisco = 'Moderado';
 
-      return {
-        laboratorio: lab,
-        totalAgendamentos: count,
-        taxaOcupacaoEsperada: porcentagem,
-        nivelRisco
-      };
-    });
+        return {
+          laboratorio: lab,
+          totalAgendamentos: count,
+          taxaOcupacaoEsperada: porcentagem,
+          nivelRisco
+        };
+      })
+      .sort((a, b) => b.totalAgendamentos - a.totalAgendamentos);
   }
 
   /**

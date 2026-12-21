@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import dayjs from 'dayjs';
 import { supabase } from '../../supabaseConfig';
-import { contarAulasUnicas, agruparAulasPorGrupo } from '../../utils/agruparAulasGrupo';
+import { contarAulasUnicas, agruparAulasPorGrupo, agruparLogsPorGrupo } from '../../utils/agruparAulasGrupo';
 import {
     Container, Grid, Paper, Typography, Box, CircularProgress, Alert, Button,
     FormControlLabel, Switch, Dialog, DialogContent, DialogTitle, DialogActions,
@@ -230,24 +230,28 @@ const PaginaInicial = ({ userInfo }) => {
                 .select('*')
                 .gte('data_inicio', startOfYearStr)
                 .lte('data_inicio', endOfYearStr);
-            setTotalEventosNoCronograma((resEventosAno || []).length);
+            setTotalEventosNoCronograma(contarAulasUnicas(resEventosAno || []));
 
             // Últimos eventos
             const { data: resUltimosEventos } = await supabase
                 .from('eventos_manutencao')
                 .select('*')
                 .order('created_at', { ascending: false })
-                .limit(5);
-            setUltimosEventos(resUltimosEventos || []);
+                .limit(30);
+            setUltimosEventos(agruparAulasPorGrupo(resUltimosEventos || []).slice(0, 5));
 
             // Logs de exclusão
             const { data: resLogs } = await supabase
                 .from('logs')
                 .select('*')
-                .eq('type', 'DELETE')
+                .in('type', ['DELETE', 'exclusao'])
                 .order('created_at', { ascending: false })
-                .limit(5);
-            setUltimosEventosExcluidos(resLogs || []);
+                .limit(30);
+            const logsEventos = (resLogs || []).filter(l => {
+                const col = String(l.collection || l.payload?.collection || '').toLowerCase();
+                return col.includes('evento') || Boolean(l.payload?.item?.titulo || l.payload?.titulo);
+            });
+            setUltimosEventosExcluidos(agruparLogsPorGrupo(logsEventos).slice(0, 5));
 
             if (userInfo?.role === 'tecnico') {
                 const targetUid = userInfo?.uid || userInfo?.email;
@@ -1159,7 +1163,7 @@ const PaginaInicial = ({ userInfo }) => {
                                                     <ListItem>
                                                         <ListItemText
                                                             primary={<Typography variant="body2" fontWeight="medium">{ev.titulo}</Typography>}
-                                                            secondary={`${ev.tipo} • ${dayjs(ev.dataInicio?.toDate ? ev.dataInicio.toDate() : (ev.dataInicio || ev.data_inicio)).format('DD/MM')}`} />
+                                                            secondary={`${ev.tipo} • ${dayjs(ev.dataInicio?.toDate ? ev.dataInicio.toDate() : (ev.dataInicio || ev.data_inicio)).format('DD/MM')}${ev.laboratorios?.length ? ` • ${ev.laboratorios.length > 2 ? `${ev.laboratorios[0]} (+${ev.laboratorios.length - 1})` : ev.laboratorios.join(', ')}` : ''}`} />
                                                     </ListItem>
                                                 </React.Fragment>
                                             )) : <Box p={2} textAlign="center"><Typography variant="caption">Nada recente.</Typography></Box>}
@@ -1178,8 +1182,8 @@ const PaginaInicial = ({ userInfo }) => {
                                                     {i > 0 && <Divider />}
                                                     <ListItem>
                                                         <ListItemText
-                                                            primary={<Typography variant="body2" fontWeight="medium" color="error">{log.aula?.assunto || 'Sem nome'}</Typography>}
-                                                            secondary={`Excluído em ${dayjs(log.timestamp?.toDate ? log.timestamp.toDate() : (log.timestamp || log.created_at)).format('DD/MM HH:mm')}`} />
+                                                            primary={<Typography variant="body2" fontWeight="medium" color="error">{log.aula?.assunto || log.aula?.titulo || 'Sem nome'}</Typography>}
+                                                            secondary={`Excluído em ${dayjs(log.timestamp?.toDate ? log.timestamp.toDate() : (log.timestamp || log.created_at)).format('DD/MM HH:mm')}${log.laboratorios?.length ? ` • ${log.laboratorios.length > 2 ? `${log.laboratorios[0]} (+${log.laboratorios.length - 1})` : log.laboratorios.join(', ')}` : ''}`} />
                                                     </ListItem>
                                                 </React.Fragment>
                                             )) : <Box p={2} textAlign="center"><Typography variant="caption">Nenhuma exclusão.</Typography></Box>}
