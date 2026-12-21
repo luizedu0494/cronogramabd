@@ -15,6 +15,7 @@ import {
   MenuItem,
   Stack,
   CircularProgress,
+  Alert,
 } from '@mui/material';
 import FlashOnIcon from '@mui/icons-material/FlashOn';
 import dayjs from 'dayjs';
@@ -23,12 +24,15 @@ import { supabase } from '../supabaseConfig';
 import { LISTA_CURSOS } from '../constants/cursos';
 import { BLOCOS_HORARIO } from '../constants/horarios';
 import { useLaboratorios } from '../hooks/useLaboratorios';
+import { isBlocoOcupado } from '../utils/horariosLivres';
 
 export default function QuickBookDialog({
   open,
   onClose,
   initialData,
   userInfo,
+  aulas = [],
+  eventos = [],
   onSuccess,
   onOpenFullForm,
 }) {
@@ -46,10 +50,30 @@ export default function QuickBookDialog({
     setAssunto('');
     setTipo('aula');
     setCursos([]);
-    setLaboratorio(initialData?.labNome || '');
-    setHorario(initialData?.horario || BLOCOS_HORARIO[0]?.value || '');
-    setDataStr(initialData?.data || dayjs().format('YYYY-MM-DD'));
-  }, [open, initialData]);
+    const labInit = initialData?.labNome || '';
+    const dataInit = initialData?.data || dayjs().format('YYYY-MM-DD');
+    setLaboratorio(labInit);
+    setDataStr(dataInit);
+    const horInit = initialData?.horario || BLOCOS_HORARIO.find((b) => !isBlocoOcupado(dataInit, labInit, b, aulas, eventos))?.value || '';
+    setHorario(horInit);
+  }, [open, initialData, aulas, eventos]);
+
+  const blocosStatus = BLOCOS_HORARIO.map((b) => ({
+    ...b,
+    ocupado: Boolean(laboratorio && dataStr && isBlocoOcupado(dataStr, laboratorio, b, aulas, eventos)),
+  }));
+  const algumLivre = blocosStatus.some((b) => !b.ocupado);
+  const horarioSelecionadoOcupado = blocosStatus.find((b) => b.value === horario)?.ocupado;
+
+  useEffect(() => {
+    if (!open || !laboratorio || !dataStr) return;
+    if (!horario || horarioSelecionadoOcupado) {
+      const primeiroLivre = blocosStatus.find((b) => !b.ocupado);
+      if (primeiroLivre && primeiroLivre.value !== horario) {
+        setHorario(primeiroLivre.value);
+      }
+    }
+  }, [open, laboratorio, dataStr, horario, horarioSelecionadoOcupado, blocosStatus]);
 
   const isCoordenador = userInfo?.role === 'coordenador';
 
@@ -142,14 +166,20 @@ export default function QuickBookDialog({
             <FormControl size="small" fullWidth>
               <InputLabel>Horário</InputLabel>
               <Select value={horario} label="Horário" onChange={(e) => setHorario(e.target.value)}>
-                {BLOCOS_HORARIO.map((b) => (
-                  <MenuItem key={b.value} value={b.value}>
-                    {b.label}
+                {blocosStatus.map((b) => (
+                  <MenuItem key={b.value} value={b.value} disabled={b.ocupado}>
+                    {b.label}{b.ocupado ? ' (Ocupado)' : ''}
                   </MenuItem>
                 ))}
               </Select>
             </FormControl>
           </Stack>
+
+          {laboratorio && dataStr && !algumLivre && (
+            <Alert severity="warning">
+              Todos os horários deste laboratório já estão ocupados nesta data.
+            </Alert>
+          )}
 
           <FormControl size="small" fullWidth>
             <InputLabel>Laboratório</InputLabel>
@@ -229,7 +259,7 @@ export default function QuickBookDialog({
           <Button
             variant="contained"
             onClick={handleSubmit}
-            disabled={salvando}
+            disabled={salvando || !algumLivre || horarioSelecionadoOcupado}
             startIcon={salvando ? <CircularProgress size={16} color="inherit" /> : <FlashOnIcon />}
           >
             {isCoordenador ? 'Agendar Agora' : 'Propor Agora'}

@@ -2399,6 +2399,8 @@ function CalendarioCronograma({ userInfo }) {
                     onClose={() => setQuickBookData(null)}
                     initialData={quickBookData}
                     userInfo={userInfo}
+                    aulas={aulas}
+                    eventos={eventos}
                     onSuccess={fetchDados}
                     onOpenFullForm={(dataStr) => {
                         setAulaParaAcao({ dataInicio: dayjs(dataStr) });

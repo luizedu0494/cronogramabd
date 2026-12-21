@@ -8,13 +8,13 @@ import {
   Stack,
   LinearProgress,
   Chip,
-  Button,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import FlashOnIcon from '@mui/icons-material/FlashOn';
 import dayjs from 'dayjs';
 import { useLaboratorios } from '../hooks/useLaboratorios';
 import { BLOCOS_HORARIO } from '../constants/horarios';
+import { getBlocosLivresLab } from '../utils/horariosLivres';
 
 export default function RaioXDiaDrawer({
   open,
@@ -28,22 +28,18 @@ export default function RaioXDiaDrawer({
   const { ativos: labsAtivos } = useLaboratorios();
   const dataFmt = dia ? dayjs(dia).format('YYYY-MM-DD') : '';
 
-  const { turnos, labsLivresDia } = useMemo(() => {
-    if (!dia) return { turnos: [], labsLivresDia: [] };
+  const { turnos, labsComHorariosLivres } = useMemo(() => {
+    if (!dia) return { turnos: [], labsComHorariosLivres: [] };
     const totalLabs = Math.max((labsAtivos || []).length, 1);
 
     const aulasDia = (aulas || []).filter((a) => dayjs(a.start).isSame(dia, 'day'));
-    const eventosDia = (eventos || []).filter(
-      (ev) => !dayjs(dia).isBefore(dayjs(ev.start), 'day') && !dayjs(dia).isAfter(dayjs(ev.end), 'day')
-    );
 
-    const ocupadoLab = new Set(aulasDia.map((a) => a.laboratorio));
-    const bloqueioGeral = eventosDia.some((ev) => !ev.laboratorio || ev.laboratorio === 'Todos');
-    eventosDia.forEach((ev) => ev.laboratorio && ocupadoLab.add(ev.laboratorio));
-
-    const livres = bloqueioGeral
-      ? []
-      : (labsAtivos || []).filter((l) => !ocupadoLab.has(l.name));
+    const labsDisponiveis = (labsAtivos || [])
+      .map((lab) => ({
+        lab,
+        blocosLivres: getBlocosLivresLab(dia, lab.name, aulas, eventos),
+      }))
+      .filter((item) => item.blocosLivres.length > 0);
 
     const contarTurno = (chaveTurno) => {
       const slotsTurno = BLOCOS_HORARIO.filter((b) => (b.turno || '').toLowerCase() === chaveTurno);
@@ -59,20 +55,20 @@ export default function RaioXDiaDrawer({
 
     return {
       turnos: [
-        { label: 'Manhã', pct: contarTurno('matutino'), slotDefault: BLOCOS_HORARIO.find((b) => b.turno === 'matutino')?.value },
-        { label: 'Tarde', pct: contarTurno('vespertino'), slotDefault: BLOCOS_HORARIO.find((b) => b.turno === 'vespertino')?.value },
-        { label: 'Noite', pct: contarTurno('noturno'), slotDefault: BLOCOS_HORARIO.find((b) => b.turno === 'noturno')?.value },
+        { label: 'Manhã', pct: contarTurno('matutino') },
+        { label: 'Tarde', pct: contarTurno('vespertino') },
+        { label: 'Noite', pct: contarTurno('noturno') },
       ],
-      labsLivresDia: livres,
+      labsComHorariosLivres: labsDisponiveis,
     };
   }, [dia, aulas, eventos, labsAtivos]);
 
   return (
-    <Drawer anchor="right" open={open} onClose={onClose} PaperProps={{ sx: { width: { xs: '100%', sm: 380 }, p: 2.5 } }}>
+    <Drawer anchor="right" open={open} onClose={onClose} PaperProps={{ sx: { width: { xs: '100%', sm: 400 }, p: 2.5 } }}>
       <Box display="flex" justifyContent="space-between" alignItems="center" mb={1.5}>
         <Box>
           <Typography variant="h6" fontWeight={700}>
-            {podeAgendar ? 'Marcação Rápida & Ocupação' : 'Laboratórios Livres'}
+            {podeAgendar ? 'Marcação Rápida & Ocupação' : 'Horários Livres'}
           </Typography>
           <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'capitalize' }}>
             {dia ? dayjs(dia).format('dddd, DD [de] MMMM') : ''}
@@ -106,15 +102,15 @@ export default function RaioXDiaDrawer({
       </Stack>
 
       <Typography variant="subtitle2" fontWeight={700} gutterBottom>
-        Laboratórios 100% Livres Hoje ({labsLivresDia.length})
+        Horários Disponíveis ({labsComHorariosLivres.length} lab{labsComHorariosLivres.length !== 1 ? 's' : ''})
       </Typography>
-      {labsLivresDia.length === 0 ? (
+      {labsComHorariosLivres.length === 0 ? (
         <Typography variant="body2" color="text.secondary">
-          Nenhum laboratório livre o dia inteiro.
+          Nenhum horário livre encontrado neste dia.
         </Typography>
       ) : (
-        <Stack spacing={1}>
-          {labsLivresDia.map((lab) => (
+        <Stack spacing={1.25}>
+          {labsComHorariosLivres.map(({ lab, blocosLivres }) => (
             <Box
               key={lab.id || lab.name}
               sx={{
@@ -122,33 +118,44 @@ export default function RaioXDiaDrawer({
                 borderRadius: 2,
                 border: '1px solid',
                 borderColor: 'divider',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 1,
               }}
             >
-              <Box>
+              <Box display="flex" alignItems="center" justifyContent="space-between" gap={1} mb={0.75}>
                 <Typography variant="body2" fontWeight={700}>{lab.name}</Typography>
-                {lab.tipo && <Chip size="small" label={lab.tipo} sx={{ mt: 0.25, height: 20, fontSize: '0.68rem' }} />}
+                {blocosLivres.length === BLOCOS_HORARIO.length ? (
+                  <Chip size="small" color="success" variant="outlined" label="Livre o dia todo" sx={{ height: 20, fontSize: '0.68rem' }} />
+                ) : (
+                  <Chip size="small" color="info" variant="outlined" label={`${blocosLivres.length} livre(s)`} sx={{ height: 20, fontSize: '0.68rem' }} />
+                )}
               </Box>
-              {podeAgendar && (
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<FlashOnIcon />}
-                  onClick={() => {
-                    onClose?.();
-                    onQuickBook?.({
-                      data: dataFmt,
-                      labNome: lab.name,
-                      horario: BLOCOS_HORARIO[0]?.value,
-                    });
-                  }}
-                >
-                  Agendar
-                </Button>
-              )}
+              <Box display="flex" flexWrap="wrap" gap={0.6}>
+                {blocosLivres.map((b) => (
+                  <Chip
+                    key={b.value}
+                    size="small"
+                    icon={podeAgendar ? <FlashOnIcon sx={{ fontSize: 14 }} /> : undefined}
+                    label={b.label}
+                    color={podeAgendar ? 'primary' : 'default'}
+                    variant="outlined"
+                    onClick={
+                      podeAgendar
+                        ? () => {
+                            onClose?.();
+                            onQuickBook?.({
+                              data: dataFmt,
+                              labNome: lab.name,
+                              horario: b.value,
+                            });
+                          }
+                        : undefined
+                    }
+                    sx={{
+                      fontSize: '0.72rem',
+                      cursor: podeAgendar ? 'pointer' : 'default',
+                    }}
+                  />
+                ))}
+              </Box>
             </Box>
           ))}
         </Stack>
