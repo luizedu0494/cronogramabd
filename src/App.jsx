@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useContext, lazy, Suspense } from 'react';
-import { HashRouter as Router, Routes, Route, Link, Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { HashRouter as Router, Routes, Route, Link, Navigate, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { QueryClientContext } from '@tanstack/react-query';
 import { supabase } from './supabaseConfig';
 import { userService } from './services/userService';
@@ -94,6 +94,12 @@ const ServiceWorkerNavigationListener = () => {
     }, [navigate]);
     return null;
 };
+const HideOnKiosk = ({ children }) => {
+    const { pathname } = useLocation();
+    if (pathname.startsWith('/painel')) return null;
+    return children;
+};
+
 const MainLayout = () => (<Container component="main" id="main-content" tabIndex={-1} maxWidth="xl" sx={{ mt: { xs: 1.5, sm: 4 }, mb: { xs: 8, sm: 4 }, px: { xs: 1.5, sm: 3 }, '&:focus': { outline: 'none' } }}><Outlet /></Container>);
 const LoginScreen = ({ emailInput, setEmailInput, passwordInput, setPasswordInput, handleDirectLogin, handleGoogleLogin, handleForgotPassword, handlePublicGuestAccess, isLoggingIn, isRegistering, setIsRegistering, nameInput, setNameInput }) => {
     const [showPassword, setShowPassword] = useState(false);
@@ -663,9 +669,10 @@ function App() {
                     Pular para o conteúdo
                 </Box>
                 <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="pt-br">
-                    <SmartAppBanner />
-                    {user && !approvalPending && (
-                        <AppBar 
+                    <HideOnKiosk>
+                        <SmartAppBanner />
+                        {user && !approvalPending && (
+                            <AppBar 
                             position="static"
                             sx={{
                                 bgcolor: darkMode ? '#0B132B' : '#ffffff',
@@ -886,7 +893,11 @@ function App() {
                                                     </MenuItem>
                                                     <MenuItem component={Link} to="/gerenciar/qr-laboratorios" onClick={handleMenuClose} sx={{ minHeight: 38, borderRadius: 2 }}>
                                                         <ListItemIcon><FlaskConical size={16} /></ListItemIcon>
-                                                        <ListItemText primary="Imprimir QRs" primaryTypographyProps={{ fontSize: '0.84rem' }} />
+                                                        <ListItemText primary="QRs & Painéis TV" primaryTypographyProps={{ fontSize: '0.84rem' }} />
+                                                    </MenuItem>
+                                                    <MenuItem component="a" href="#/painel" target="_blank" rel="noopener noreferrer" onClick={handleMenuClose} sx={{ minHeight: 38, borderRadius: 2 }}>
+                                                        <ListItemIcon><Eye size={16} /></ListItemIcon>
+                                                        <ListItemText primary="Abrir Painel TV (Corredor)" primaryTypographyProps={{ fontSize: '0.84rem' }} />
                                                     </MenuItem>
                                                     <MenuItem component={Link} to="/gerenciar-professores" onClick={handleMenuClose} sx={{ minHeight: 38, borderRadius: 2 }}>
                                                         <ListItemIcon><UserCheck size={16} /></ListItemIcon>
@@ -1044,7 +1055,11 @@ function App() {
                                                 </MenuItem>
                                                 <MenuItem component={Link} to="/gerenciar/qr-laboratorios" onClick={handleMenuClose}>
                                                     <ListItemIcon><FlaskConical size={15} /></ListItemIcon>
-                                                    <ListItemText primary="Imprimir QRs" primaryTypographyProps={{ fontSize: '0.82rem' }} />
+                                                    <ListItemText primary="QRs & Painéis TV" primaryTypographyProps={{ fontSize: '0.82rem' }} />
+                                                </MenuItem>
+                                                <MenuItem component="a" href="#/painel" target="_blank" rel="noopener noreferrer" onClick={handleMenuClose}>
+                                                    <ListItemIcon><Eye size={15} /></ListItemIcon>
+                                                    <ListItemText primary="Abrir Painel TV (Corredor)" primaryTypographyProps={{ fontSize: '0.82rem' }} />
                                                 </MenuItem>
                                                 <MenuItem component={Link} to="/gerenciar-professores" onClick={handleMenuClose}>
                                                     <ListItemIcon><UserCheck size={15} /></ListItemIcon>
@@ -1145,6 +1160,7 @@ function App() {
                     )}
                     <CommandPalette role={role} />
                     <OfflineBanner />
+                    </HideOnKiosk>
                     <Suspense fallback={<LoadingFallback />}>
                         <Routes>
                             <Route path="/painel" element={<PainelPortaLab />} />

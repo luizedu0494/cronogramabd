@@ -16,7 +16,11 @@ import {
 } from '@mui/material';
 import PrintIcon from '@mui/icons-material/Print';
 import QrCode2Icon from '@mui/icons-material/QrCode2';
+import TvIcon from '@mui/icons-material/Tv';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import QRCode from 'qrcode';
+import { toast } from 'sonner';
 import { useLaboratorios } from '../../hooks/useLaboratorios';
 import cesmacLogo from '../../assets/images/cesmac-logo.png';
 
@@ -78,6 +82,13 @@ export default function ImprimirQRLaboratorios() {
   }, [labsAtivos, destino]);
 
   const cfg = DESTINOS[destino] || DESTINOS.disponibilidade;
+  const origin = window.location.origin;
+  const corredorUrl = `${origin}/#/painel`;
+
+  const copiarLink = (url, label) => {
+    navigator.clipboard?.writeText(url).catch(() => {});
+    toast.success(`Link de "${label}" copiado!`);
+  };
 
   return (
     <Container maxWidth="lg" sx={{ py: 3 }}>
@@ -99,10 +110,10 @@ export default function ImprimirQRLaboratorios() {
         >
           <Box>
             <Typography variant="h5" fontWeight={700} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <QrCode2Icon color="primary" /> Imprimir QR Codes dos Laboratórios
+              <QrCode2Icon color="primary" /> Central de QR Codes & Painéis de TV
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Uma folha A4 por laboratório ativo. Escolha o destino do QR Code e clique em imprimir.
+              Copie os links prontos para TVs/tablets ou imprima os QR Codes (1 folha A4 por laboratório ativo).
             </Typography>
           </Box>
 
@@ -132,6 +143,54 @@ export default function ImprimirQRLaboratorios() {
             </Button>
           </Stack>
         </Stack>
+
+        <Box
+          sx={{
+            mt: 2.5,
+            pt: 2,
+            borderTop: '1px solid',
+            borderColor: 'divider',
+            display: 'flex',
+            flexDirection: { xs: 'column', sm: 'row' },
+            alignItems: { xs: 'stretch', sm: 'center' },
+            justifyContent: 'space-between',
+            gap: 1.5,
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <TvIcon color="primary" />
+            <Box>
+              <Typography variant="subtitle2" fontWeight={700}>
+                Painel Geral do Corredor (TV)
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Alterna entre todos os laboratórios a cada 15s e exibe avisos ativos: {corredorUrl}
+              </Typography>
+            </Box>
+          </Box>
+          <Stack direction="row" spacing={1}>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<ContentCopyIcon />}
+              onClick={() => copiarLink(corredorUrl, 'Painel do Corredor')}
+            >
+              Copiar Link
+            </Button>
+            <Button
+              size="small"
+              variant="contained"
+              color="secondary"
+              component="a"
+              href="#/painel"
+              target="_blank"
+              rel="noopener noreferrer"
+              startIcon={<OpenInNewIcon />}
+            >
+              Abrir Painel TV
+            </Button>
+          </Stack>
+        </Box>
       </Paper>
 
       {isLoading ? (
@@ -207,6 +266,37 @@ export default function ImprimirQRLaboratorios() {
                   <Typography variant="caption" sx={{ color: '#6B7280', wordBreak: 'break-all' }}>
                     {item?.url}
                   </Typography>
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    className="no-print"
+                    sx={{ mt: 1, '@media print': { display: 'none !important' } }}
+                  >
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<ContentCopyIcon />}
+                      onClick={() =>
+                        copiarLink(
+                          `${origin}/#/painel/lab/${encodeURIComponent(lab.slug || lab.name)}`,
+                          `Painel ${lab.name}`
+                        )
+                      }
+                    >
+                      Copiar Link TV
+                    </Button>
+                    <Button
+                      size="small"
+                      variant="contained"
+                      component="a"
+                      href={`#/painel/lab/${encodeURIComponent(lab.slug || lab.name)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      startIcon={<OpenInNewIcon />}
+                    >
+                      Abrir Painel
+                    </Button>
+                  </Stack>
                 </Paper>
               </Grid>
             );

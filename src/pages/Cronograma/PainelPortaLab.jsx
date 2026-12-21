@@ -3,6 +3,10 @@ import { useParams } from 'react-router-dom';
 import { Box, Typography, Paper, Chip, Stack, CircularProgress, Divider, IconButton, Tooltip } from '@mui/material';
 import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import PauseIcon from '@mui/icons-material/Pause';
+import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
 import QRCode from 'qrcode';
@@ -18,6 +22,7 @@ export default function PainelPortaLab() {
   const { todos: todosLabs } = useLaboratorios();
   const labsAtivos = useMemo(() => (todosLabs || []).filter((l) => l.ativo !== false), [todosLabs]);
   const [corredorIdx, setCorredorIdx] = useState(0);
+  const [pausado, setPausado] = useState(false);
   const [avisoCorredor, setAvisoCorredor] = useState(null);
   const [agora, setAgora] = useState(() => dayjs());
   const [ultimaAtualizacao, setUltimaAtualizacao] = useState(() => dayjs());
@@ -103,12 +108,12 @@ export default function PainelPortaLab() {
   }, [carregarAgendaDia]);
 
   useEffect(() => {
-    if (!isCorredor || labsAtivos.length <= 1) return undefined;
+    if (!isCorredor || pausado || labsAtivos.length <= 1) return undefined;
     const rotacao = setInterval(() => {
       setCorredorIdx((prev) => (prev + 1) % labsAtivos.length);
     }, 15_000);
     return () => clearInterval(rotacao);
-  }, [isCorredor, labsAtivos.length]);
+  }, [isCorredor, pausado, labsAtivos.length]);
 
   useEffect(() => {
     carregarAgendaDia();
@@ -248,8 +253,6 @@ export default function PainelPortaLab() {
         bgcolor: '#0B0F18',
         color: '#E8EDF5',
         p: { xs: 2.5, md: 5 },
-        opacity: foraDeHorario ? 0.35 : 1,
-        transition: 'opacity 0.5s ease',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
@@ -271,13 +274,51 @@ export default function PainelPortaLab() {
               </Typography>
             </Box>
           </Stack>
-          <Stack direction="row" spacing={2} alignItems="center">
+          <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
+            {foraDeHorario && (
+              <Chip
+                size="small"
+                label="Fora do horário de aulas"
+                sx={{ color: '#A0AEC0', bgcolor: 'rgba(255,255,255,0.06)' }}
+              />
+            )}
             <Chip
               size="small"
               color={desatualizado ? 'error' : 'default'}
               label={`Atualizado às ${ultimaAtualizacao.format('HH:mm')}`}
               sx={{ color: '#E8EDF5', bgcolor: desatualizado ? undefined : 'rgba(255,255,255,0.08)' }}
             />
+            {isCorredor && labsAtivos.length > 1 && (
+              <Stack direction="row" spacing={0.5} alignItems="center">
+                <Tooltip title="Laboratório anterior">
+                  <IconButton
+                    size="small"
+                    onClick={() => setCorredorIdx((prev) => (prev - 1 + labsAtivos.length) % labsAtivos.length)}
+                    sx={{ color: '#E8EDF5' }}
+                  >
+                    <ChevronLeftIcon />
+                  </IconButton>
+                </Tooltip>
+                <Tooltip title={pausado ? 'Retomar rodízio (15s)' : 'Pausar rodízio'}>
+                  <IconButton
+                    size="small"
+                    onClick={() => setPausado((p) => !p)}
+                    sx={{ color: pausado ? '#FBBF24' : '#E8EDF5' }}
+                  >
+                    {pausado ? <PlayArrowIcon /> : <PauseIcon />}
+                  </IconButton>
+                </Tooltip>
+                <Tooltip title="Próximo laboratório">
+                  <IconButton
+                    size="small"
+                    onClick={() => setCorredorIdx((prev) => (prev + 1) % labsAtivos.length)}
+                    sx={{ color: '#E8EDF5' }}
+                  >
+                    <ChevronRightIcon />
+                  </IconButton>
+                </Tooltip>
+              </Stack>
+            )}
             <Tooltip title={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}>
               <IconButton onClick={toggleFullscreen} sx={{ color: '#E8EDF5' }}>
                 {isFullscreen ? <FullscreenExitIcon /> : <FullscreenIcon />}
