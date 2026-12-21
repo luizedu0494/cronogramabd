@@ -2410,8 +2410,8 @@ function CalendarioCronograma({ userInfo }) {
                     open={Boolean(raioXDia)}
                     onClose={() => setRaioXDia(null)}
                     dia={raioXDia}
-                    aulas={aulasFiltradas}
-                    eventos={eventosFiltrados}
+                    aulas={aulas}
+                    eventos={eventos}
                     podeAgendar={userInfo?.role === 'coordenador' || userInfo?.role === 'tecnico'}
                     onQuickBook={(dados) => setQuickBookData(dados)}
                 />
