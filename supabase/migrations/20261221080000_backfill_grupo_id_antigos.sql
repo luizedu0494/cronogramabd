@@ -1,5 +1,7 @@
 -- Backfill seguro de grupo_id para aulas e eventos antigos em múltiplos laboratórios
--- Suprime triggers de notificação durante a atualização e é idempotente (só preenche grupo_id IS NULL).
+-- Remove eventual sobrecarga ambígua de _inserir_notificacao_segura (9 args vs 10 args) e suprime triggers.
+
+DROP FUNCTION IF EXISTS public._inserir_notificacao_segura(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, TEXT, TEXT);
 
 DO $$
 BEGIN

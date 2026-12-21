@@ -9,7 +9,9 @@ CREATE INDEX IF NOT EXISTS idx_notificacoes_pendentes_envio
   ON public.notificacoes (enviar_em)
   WHERE despachado = FALSE;
 
--- 2) Atualizar _inserir_notificacao_segura com atraso opcional e substituição via dedupe_key
+-- 2) Remover sobrecarga antiga (9 args) e atualizar _inserir_notificacao_segura com atraso opcional
+DROP FUNCTION IF EXISTS public._inserir_notificacao_segura(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, JSONB, TEXT, TEXT);
+
 CREATE OR REPLACE FUNCTION public._inserir_notificacao_segura(
   p_dest_uid TEXT,
   p_tipo TEXT,
