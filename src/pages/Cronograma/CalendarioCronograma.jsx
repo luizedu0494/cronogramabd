@@ -545,22 +545,29 @@ const DayColumn = ({ day, viewMode, aulasDay: aulasDayProp, eventosDay: eventosD
                             sx={{ fontWeight: 'bold', color: isToday ? 'primary.main' : 'text.secondary', textTransform: 'capitalize' }}>
                             {day.format(isDayMode ? 'dddd, DD [de] MMMM' : 'ddd, DD/MM')}
                         </Typography>
+                        {!isDayMode && (aulasDay.length > 0 || eventosDay.length > 0) && (
+                            <Typography variant="caption" display="block" align="center" sx={{ color: 'text.secondary', fontSize: '0.75rem', mt: 0.25 }}>
+                                {(() => {
+                                    const qA = aulasDay.length;
+                                    const qE = eventosDay.length;
+                                    const txtA = qA > 0 ? `${qA} aula${qA !== 1 ? 's' : ''}` : '';
+                                    const txtE = qE > 0 ? `${qE} evento${qE !== 1 ? 's' : ''}` : '';
+                                    return [txtA, txtE].filter(Boolean).join(' e ');
+                                })()}
+                            </Typography>
+                        )}
                         {!isDayMode && !isBlocked && !eventosDay.some(ev => !ev.laboratorio || ev.laboratorio === 'Todos') && (
-                            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 0.75, mt: 0.35 }}>
-                                {totalItens > 0 && (
-                                    <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.75rem' }}>
-                                        {totalItens} aula{totalItens !== 1 ? 's' : ''}
-                                    </Typography>
-                                )}
+                            <Box sx={{ display: 'flex', justifyContent: 'center', mt: 0.5 }}>
                                 <Chip
                                     size="small"
-                                    label="Ocupação"
+                                    label={userInfo?.role === 'coordenador' || userInfo?.role === 'tecnico' ? 'Marcação rápida' : 'Ver livres'}
                                     variant="outlined"
+                                    color="primary"
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         window.dispatchEvent(new CustomEvent('cronolab-raio-x-dia', { detail: day }));
                                     }}
-                                    sx={{ height: 18, fontSize: '0.65rem', cursor: 'pointer' }}
+                                    sx={{ height: 20, fontSize: '0.68rem', cursor: 'pointer' }}
                                 />
                             </Box>
                         )}

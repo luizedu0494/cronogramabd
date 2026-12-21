@@ -72,7 +72,7 @@ export default function RaioXDiaDrawer({
       <Box display="flex" justifyContent="space-between" alignItems="center" mb={1.5}>
         <Box>
           <Typography variant="h6" fontWeight={700}>
-            Ocupação do Dia
+            {podeAgendar ? 'Marcação Rápida & Ocupação' : 'Laboratórios Livres'}
           </Typography>
           <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'capitalize' }}>
             {dia ? dayjs(dia).format('dddd, DD [de] MMMM') : ''}
