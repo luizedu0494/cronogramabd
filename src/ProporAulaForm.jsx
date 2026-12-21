@@ -58,7 +58,7 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
     const [tipoEntrada, setTipoEntrada] = useState('aula');
 
     const [formData, setFormData] = useState({
-        assunto: '', observacoes: '', tipoAtividade: '', cursos: [], liga: '',
+        assunto: '', observacoes: '', materiais: '', tipoAtividade: '', cursos: [], liga: '',
         dataInicio: initialDate ? dayjs(initialDate) : null, horarioSlotString: [], dynamicLabs: [{ tipo: '', laboratorios: [] }],
         // Campos exclusivos de revisão
         tipoRevisao: 'revisao_conteudo',
@@ -558,6 +558,7 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                         setFormData({
                             assunto: data.assunto || '',
                             observacoes: data.observacoes || '',
+                            materiais: data.materiais || '',
                             tipoAtividade: data.tipo_atividade || data.tipoAtividade || 'aula',
                             cursos: cursosCarregados,
                             liga: data.liga || '',
@@ -670,6 +671,7 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                         aulasParaAgendar.push({
                             assunto: formData.assunto,
                             observacoes: formData.observacoes,
+                            materiais: formData.materiais,
                             tipoAtividade: formData.tipoAtividade,
                             cursos: formData.cursos,
                             liga: formData.liga,
@@ -776,6 +778,7 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                     tipo_revisao_label: finalTipoAtividade === 'revisao' ? aula.tipoRevisaoLabel : null,
                     liga: aula.liga || null,
                     observacoes: aula.observacoes || null,
+                    materiais: aula.materiais || null,
                     professor_id: aula.professorId || null,
                     professor_nome: aula.professorNome || null,
                     updated_at: new Date().toISOString()
@@ -832,6 +835,7 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                         tipo_revisao_label: finalTipoAtividade === 'revisao' ? aula.tipoRevisaoLabel : null,
                         liga: aula.liga || null,
                         observacoes: aula.observacoes || null,
+                        materiais: aula.materiais || null,
                         professor_id: aula.professorId || null,
                         professor_nome: aula.professorNome || null,
                     };
@@ -1206,6 +1210,18 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                 />
 
                                 <TextField fullWidth label="Observações" name="observacoes" value={formData.observacoes} onChange={handleChange} multiline rows={3} />
+
+                                <TextField
+                                    fullWidth
+                                    label="Materiais de Bancada (uso interno da equipe)"
+                                    name="materiais"
+                                    value={formData.materiais}
+                                    onChange={handleChange}
+                                    multiline
+                                    rows={2}
+                                    placeholder="Ex.: Lâminas de histologia, microscópios ópticos, kit de sutura..."
+                                    sx={{ mt: 2 }}
+                                />
 
                                 {/* Campos extras — só aparecem quando for revisão */}
                                 <Autocomplete
