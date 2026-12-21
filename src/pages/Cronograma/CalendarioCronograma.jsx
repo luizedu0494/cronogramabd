@@ -880,20 +880,25 @@ function CalendarioCronograma({ userInfo }) {
                     ? {
                         label: 'Desfazer',
                         onClick: async () => {
-                            const { error: insErr } = await supabase.from('aulas').insert(rawAula);
-                            if (insErr) {
-                                toast.error('Não foi possível restaurar a aula.');
-                                return;
-                            }
-                            if (rawCursos?.length > 0) {
-                                await supabase.from('aula_cursos').insert(
-                                    rawCursos.map((c) => ({ aula_id: rawAula.id, curso: c.curso }))
-                                );
-                            }
-                            if (rawTecnicos?.length > 0) {
-                                await supabase.from('aula_tecnicos').insert(
-                                    rawTecnicos.map((t) => ({ aula_id: rawAula.id, tecnico_uid: t.tecnico_uid }))
-                                );
+                            const cursosArr = (rawCursos || []).map((c) => c.curso).filter(Boolean);
+                            const tecsArr = (rawTecnicos || []).map((t) => t.tecnico_uid).filter(Boolean);
+                            const { error: rpcErr } = await supabase.rpc('restaurar_aula', {
+                                p_aula: rawAula,
+                                p_cursos: cursosArr,
+                                p_tecnicos: tecsArr,
+                            });
+                            if (rpcErr) {
+                                const { error: insErr } = await supabase.from('aulas').insert(rawAula);
+                                if (insErr) {
+                                    toast.error('Não foi possível restaurar a aula.');
+                                    return;
+                                }
+                                if (cursosArr.length > 0) {
+                                    await supabase.from('aula_cursos').insert(cursosArr.map((c) => ({ aula_id: rawAula.id, curso: c })));
+                                }
+                                if (tecsArr.length > 0) {
+                                    await supabase.from('aula_tecnicos').insert(tecsArr.map((t) => ({ aula_id: rawAula.id, tecnico_uid: t })));
+                                }
                             }
                             toast.success('Aula restaurada');
                             fetchDados();
@@ -1003,13 +1008,20 @@ function CalendarioCronograma({ userInfo }) {
                         onClick: async () => {
                             try {
                                 if (rawAulas?.length > 0) {
-                                    const { error: insAulasErr } = await supabase.from('aulas').insert(rawAulas);
-                                    if (insAulasErr) throw insAulasErr;
-                                    if (rawCursos?.length > 0) {
-                                        await supabase.from('aula_cursos').insert(rawCursos);
-                                    }
-                                    if (rawTecnicos?.length > 0) {
-                                        await supabase.from('aula_tecnicos').insert(rawTecnicos);
+                                    for (const a of rawAulas) {
+                                        const cArr = (rawCursos || []).filter((c) => c.aula_id === a.id).map((c) => c.curso);
+                                        const tArr = (rawTecnicos || []).filter((t) => t.aula_id === a.id).map((t) => t.tecnico_uid);
+                                        const { error: rpcErr } = await supabase.rpc('restaurar_aula', {
+                                            p_aula: a,
+                                            p_cursos: cArr,
+                                            p_tecnicos: tArr,
+                                        });
+                                        if (rpcErr) {
+                                            const { error: insAulasErr } = await supabase.from('aulas').insert(a);
+                                            if (insAulasErr) throw insAulasErr;
+                                            if (cArr.length > 0) await supabase.from('aula_cursos').insert(cArr.map((c) => ({ aula_id: a.id, curso: c })));
+                                            if (tArr.length > 0) await supabase.from('aula_tecnicos').insert(tArr.map((t) => ({ aula_id: a.id, tecnico_uid: t })));
+                                        }
                                     }
                                 }
                                 if (rawEventos?.length > 0) {

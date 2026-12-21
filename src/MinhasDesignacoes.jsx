@@ -42,30 +42,41 @@ function MinhasDesignacoes() {
         setLoading(true);
         setError(null);
 
-        const startOfMonth = selectedDate.startOf('month').format('YYYY-MM-DD');
-        const endOfMonth = selectedDate.endOf('month').format('YYYY-MM-DD');
+        const startOfMonth = selectedDate.startOf('month').toISOString();
+        const endOfMonth = selectedDate.endOf('month').toISOString();
 
         try {
             const { data, error: err } = await supabase
-                .from('aulas')
-                .select('*')
-                .contains('tecnicos', [uidTarget])
-                .gte('data_inicio', startOfMonth)
-                .lte('data_inicio', endOfMonth)
-                .order('data_inicio', { ascending: sortOrder === 'asc' });
+                .from('aula_tecnicos')
+                .select('aula_id, ciente_em, aulas!inner(*)')
+                .eq('tecnico_uid', uidTarget)
+                .gte('aulas.data_inicio', startOfMonth)
+                .lte('aulas.data_inicio', endOfMonth);
 
             if (err) throw err;
 
-            const aulasFormatadas = (data || []).map(item => ({
-                id: item.id,
-                assunto: item.assunto || item.title || 'Aula',
-                laboratorioSelecionado: item.laboratorio || item.laboratorioSelecionado || 'Laboratório',
-                tipoAtividade: item.tipo_atividade || 'aula',
-                dataInicio: item.data_inicio ? dayjs(item.data_inicio) : null,
-                dataFim: item.data_fim ? dayjs(item.data_fim) : null,
-                horarioSlot: item.horario_slot || item.horario,
-                tecnicosInfo: item.tecnicos_info || [],
-            }));
+            const aulasFormatadas = (data || [])
+                .map((row) => {
+                    const item = row.aulas;
+                    if (!item) return null;
+                    return {
+                        id: item.id,
+                        assunto: item.assunto || item.title || 'Aula',
+                        laboratorioSelecionado: item.laboratorio || 'Laboratório',
+                        tipoAtividade: item.tipo_atividade || 'aula',
+                        dataInicio: item.data_inicio ? dayjs(item.data_inicio) : null,
+                        dataFim: item.data_fim ? dayjs(item.data_fim) : null,
+                        horarioSlot: item.horario_slot || item.horario,
+                        cienteEm: row.ciente_em || null,
+                        preparado: Boolean(item.preparado),
+                        materiais: item.materiais || '',
+                    };
+                })
+                .filter(Boolean)
+                .sort((a, b) => {
+                    const diff = (a.dataInicio?.valueOf() || 0) - (b.dataInicio?.valueOf() || 0);
+                    return sortOrder === 'asc' ? diff : -diff;
+                });
 
             setAulas(aulasFormatadas);
         } catch (err) {
@@ -198,6 +209,32 @@ function MinhasDesignacoes() {
                                                     <Typography component="div" variant="body2" color="text.secondary">
                                                         <Box component="span" sx={{ fontWeight: 'bold' }}>Horário:</Box> {aula.horarioSlot || (aula.dataInicio ? `${aula.dataInicio.format('HH:mm')} - ${aula.dataFim ? aula.dataFim.format('HH:mm') : ''}` : '')}
                                                     </Typography>
+                                                    <Box sx={{ mt: 1.5, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                                                        <Button
+                                                            size="small"
+                                                            variant={aula.cienteEm ? 'outlined' : 'contained'}
+                                                            color={aula.cienteEm ? 'success' : 'primary'}
+                                                            disabled={Boolean(aula.cienteEm)}
+                                                            onClick={async () => {
+                                                                const { data: cienteAt } = await supabase.rpc('confirmar_ciencia_designacao', { p_aula_id: aula.id });
+                                                                setAulas(prev => prev.map(x => x.id === aula.id ? { ...x, cienteEm: cienteAt || new Date().toISOString() } : x));
+                                                            }}
+                                                        >
+                                                            {aula.cienteEm ? '✅ Ciente confirmado' : 'Confirmar Ciência'}
+                                                        </Button>
+                                                        <Button
+                                                            size="small"
+                                                            variant={aula.preparado ? 'contained' : 'outlined'}
+                                                            color={aula.preparado ? 'success' : 'warning'}
+                                                            onClick={async () => {
+                                                                const novo = !aula.preparado;
+                                                                await supabase.rpc('marcar_preparo_aula', { p_aula_id: aula.id, p_preparado: novo });
+                                                                setAulas(prev => prev.map(x => x.id === aula.id ? { ...x, preparado: novo } : x));
+                                                            }}
+                                                        >
+                                                            {aula.preparado ? '🧪 Lab Preparado' : 'Marcar como Preparada'}
+                                                        </Button>
+                                                    </Box>
                                                     {aula.tecnicosInfo && aula.tecnicosInfo.filter(t => t.uid !== uidTarget).length > 0 && (
                                                         <Typography component="div" variant="caption" color="text.disabled" sx={{ mt: 1, display: 'flex', alignItems: 'center' }}>
                                                             <GroupIcon fontSize="inherit" sx={{ mr: 0.5 }} />

@@ -19,6 +19,7 @@ import 'dayjs/locale/pt-br';
 import { supabase } from '../../supabaseConfig';
 import { LISTA_CURSOS } from '../../constants/cursos';
 import { autoRejeitarPendentesConflitantes } from '../../utils/conflitoUtils';
+import useAtalhos from '../../hooks/useAtalhos';
 
 dayjs.locale('pt-br');
 
@@ -352,6 +353,27 @@ function GerenciarAprovacoes() {
             a.laboratorioSelecionado?.toLowerCase().includes(b)
         );
     }, [currentTab, pendentesGlobal, aulasDoMes, busca]);
+
+    useAtalhos({
+        j: () => {
+            if (listaAtiva.length === 0) return;
+            const idx = listaAtiva.findIndex(a => a.id === aulaSelecionada?.id);
+            const next = listaAtiva[Math.min(idx + 1, listaAtiva.length - 1)];
+            if (next) setAulaSelecionada(next);
+        },
+        k: () => {
+            if (listaAtiva.length === 0) return;
+            const idx = listaAtiva.findIndex(a => a.id === aulaSelecionada?.id);
+            const prev = listaAtiva[Math.max(idx - 1, 0)];
+            if (prev) setAulaSelecionada(prev);
+        },
+        a: () => {
+            if (currentTab === 'pendente' && aulaSelecionada) handleActionClick(aulaSelecionada, 'aprovada');
+        },
+        r: () => {
+            if (currentTab === 'pendente' && aulaSelecionada) handleActionClick(aulaSelecionada, 'rejeitada');
+        },
+    });
 
     useEffect(() => {
         if (listaAtiva.length > 0) {

@@ -32,6 +32,7 @@ import UltimasAulasCard from '../../components/UltimasAulasCard';
 import UltimasEdicoesCard from '../../components/UltimasEdicoesCard';
 import UltimasExclusoesCard from '../../components/UltimasExclusoesCard';
 import ProximaAulaCard from '../../components/ProximaAulaCard';
+import PainelAtencaoCoord from '../../components/PainelAtencaoCoord';
 import AssistenteIA from '../IA/AssistenteIA'; 
 import UploadImagem from '../../componentes/comuns/UploadImagem'; 
 
@@ -658,6 +659,7 @@ const PaginaInicial = ({ userInfo }) => {
 
             {/* Próxima aula com contagem regressiva */}
             <ProximaAulaCard aulasHoje={aulasOficiaisHoje} />
+            {userInfo?.role === 'coordenador' && <PainelAtencaoCoord />}
 
             {/* 3. PAINEL DO DIA — só técnico (painel duplo igual ao GIF) */}
             {userInfo?.role === 'tecnico' && (
