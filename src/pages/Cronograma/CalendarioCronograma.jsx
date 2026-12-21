@@ -545,7 +545,7 @@ const DayColumn = ({ day, viewMode, aulasDay: aulasDayProp, eventosDay: eventosD
                             sx={{ fontWeight: 'bold', color: isToday ? 'primary.main' : 'text.secondary', textTransform: 'capitalize' }}>
                             {day.format(isDayMode ? 'dddd, DD [de] MMMM' : 'ddd, DD/MM')}
                         </Typography>
-                        {!isDayMode && (
+                        {!isDayMode && !isBlocked && !eventosDay.some(ev => !ev.laboratorio || ev.laboratorio === 'Todos') && (
                             <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 0.75, mt: 0.35 }}>
                                 {totalItens > 0 && (
                                     <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.75rem' }}>
@@ -554,7 +554,7 @@ const DayColumn = ({ day, viewMode, aulasDay: aulasDayProp, eventosDay: eventosD
                                 )}
                                 <Chip
                                     size="small"
-                                    label="Raio-X"
+                                    label="Ocupação"
                                     variant="outlined"
                                     onClick={(e) => {
                                         e.stopPropagation();
@@ -649,14 +649,6 @@ const DayColumn = ({ day, viewMode, aulasDay: aulasDayProp, eventosDay: eventosD
                             </Box>
                         )}
                     </>
-                )}
-                
-                {userInfo?.role === 'coordenador' && !isBlocked && !isSelectionMode && (
-                    <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2, opacity: 0.3, '&:hover': { opacity: 1 } }}>
-                        <IconButton size="small" onClick={() => { setAulaParaAcao({ dataInicio: day }); setIsAddModalOpen(true); }}>
-                            <AddIcon fontSize="small" />
-                        </IconButton>
-                    </Box>
                 )}
             </Paper>
         </Grid>

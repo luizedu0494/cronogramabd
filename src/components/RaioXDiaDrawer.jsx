@@ -72,13 +72,13 @@ export default function RaioXDiaDrawer({
       <Box display="flex" justifyContent="space-between" alignItems="center" mb={1.5}>
         <Box>
           <Typography variant="h6" fontWeight={700}>
-            Raio-X do Dia
+            Ocupação do Dia
           </Typography>
           <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'capitalize' }}>
             {dia ? dayjs(dia).format('dddd, DD [de] MMMM') : ''}
           </Typography>
         </Box>
-        <IconButton onClick={onClose} aria-label="Fechar Raio-X">
+        <IconButton onClick={onClose} aria-label="Fechar Ocupação">
           <CloseIcon />
         </IconButton>
       </Box>
