@@ -25,7 +25,7 @@ import isBetween from 'dayjs/plugin/isBetween';
 
 import { useLaboratorios } from '../../hooks/useLaboratorios';
 import useAtalhos from '../../hooks/useAtalhos';
-import { compartilharAulaWhatsApp } from '../../utils/compartilharWhatsApp';
+import { compartilharAulaWhatsApp, compartilharSemanaWhatsApp } from '../../utils/compartilharWhatsApp';
 import { supabase } from '../../supabaseConfig';
 import { toast } from 'sonner';
 
@@ -126,7 +126,11 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
                         ? '2px dashed #ed6c02'
                         : isSelected
                             ? '1px solid #1976d2'
-                            : undefined,
+                            : aula.isProva
+                                ? '3px double #f44336'
+                                : aula.isRevisao
+                                    ? '2px dotted #9c27b0'
+                                    : undefined,
                     bgcolor: isSelected
                         ? (theme.palette.mode === 'dark' ? 'rgba(25, 118, 210, 0.2)' : 'rgba(25, 118, 210, 0.08)')
                         : aula.status === 'pendente'
@@ -447,7 +451,7 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
 };
 
 // ─── DayColumn: coluna de um dia no calendário semanal ────────────────────────
-const DayColumn = ({ day, viewMode, aulasFiltradas, eventosFiltrados, periodosBloqueio,
+const DayColumn = ({ day, viewMode, aulasDay: aulasDayProp, eventosDay: eventosDayProp, aulasFiltradas, eventosFiltrados, periodosBloqueio,
     filtroAtivo, userInfo, theme, handleDayClick,
     setEventoParaAcao, setIsEventModalOpen, fetchDados,
     setAulaParaAcao, setIsEditModalOpen, setIsDeleteModalOpen, setIsAddModalOpen,
@@ -460,8 +464,8 @@ const DayColumn = ({ day, viewMode, aulasFiltradas, eventosFiltrados, periodosBl
     const isDayMode = viewMode === 'day';
     const LIMITE = 4;
 
-    const aulasDay   = aulasFiltradas.filter(a => dayjs(a.start).isSame(day, 'day'));
-    const eventosDay = eventosFiltrados.filter(e => dayjs(e.start).isSame(day, 'day'));
+    const aulasDay   = aulasDayProp ?? aulasFiltradas.filter(a => dayjs(a.start).isSame(day, 'day'));
+    const eventosDay = eventosDayProp ?? eventosFiltrados.filter(e => dayjs(e.start).isSame(day, 'day'));
     const totalItens = aulasDay.length + eventosDay.length;
 
     const compactar = !isDayMode && !filtroAtivo;
@@ -1251,6 +1255,17 @@ function CalendarioCronograma({ userInfo }) {
                                 </Select>
                             </FormControl>
 
+                            <Tooltip title="Compartilhar resumo da semana no WhatsApp">
+                                <Button
+                                    variant="outlined"
+                                    size="small"
+                                    startIcon={<ShareIcon />}
+                                    onClick={() => compartilharSemanaWhatsApp(aulasFiltradas, currentDate)}
+                                >
+                                    Semana
+                                </Button>
+                            </Tooltip>
+
                             <Button variant={filtrosVisiveis ? "contained" : "outlined"} startIcon={<FilterListIcon />} onClick={() => setFiltrosVisiveis(!filtrosVisiveis)}>Outros Filtros</Button>
 
                             {(!userInfo || userInfo?.role === 'visualizador') && (
@@ -1560,8 +1575,11 @@ function CalendarioCronograma({ userInfo }) {
                         }}
                     >
                         <Tab value="semana" label="Visão Cronograma" />
-                        <Tab value="grade" label="🟢 Grade Disponibilidade" />
+                        <Tab value="grade" label={<Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}><span aria-hidden="true">🟢</span> Grade Disponibilidade</Box>} />
                     </Tabs>
+                    <Typography variant="caption" color="text.secondary" role="status" aria-live="polite" sx={{ display: 'block', mt: 0.5, textAlign: 'right' }}>
+                        {aulasFiltradas.length} aula(s) no filtro atual
+                    </Typography>
 
                     {abaCalendario === 'grade' && (
                         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', justifyContent: { xs: 'center', sm: 'flex-end' }, p: 1.5, bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.03)' : '#f8fafc', borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
@@ -1607,6 +1625,18 @@ function CalendarioCronograma({ userInfo }) {
                     const filtroAtivo = filtros.laboratorio.length > 0 || filtros.cursos.length > 0
                         || filtros.turno.length > 0 || !!filtros.assunto
                         || (filtros.tipoConteudo && filtros.tipoConteudo !== 'todos');
+                    const aulasPorDia = {};
+                    aulasFiltradas.forEach((a) => {
+                        const k = dayjs(a.start).format('YYYY-MM-DD');
+                        if (!aulasPorDia[k]) aulasPorDia[k] = [];
+                        aulasPorDia[k].push(a);
+                    });
+                    const eventosPorDia = {};
+                    eventosFiltrados.forEach((ev) => {
+                        const k = dayjs(ev.start).format('YYYY-MM-DD');
+                        if (!eventosPorDia[k]) eventosPorDia[k] = [];
+                        eventosPorDia[k].push(ev);
+                    });
                     return (
                         <Grid
                             container
@@ -1628,11 +1658,15 @@ function CalendarioCronograma({ userInfo }) {
                                 }
                             }}
                         >
-                            {daysToShow.map((day) => (
+                            {daysToShow.map((day) => {
+                                const dayKey = day.format('YYYY-MM-DD');
+                                return (
                                 <DayColumn
-                                    key={day.format('YYYY-MM-DD')}
+                                    key={dayKey}
                                     day={day}
                                     viewMode={viewMode}
+                                    aulasDay={aulasPorDia[dayKey] || []}
+                                    eventosDay={eventosPorDia[dayKey] || []}
                                     aulasFiltradas={aulasFiltradas}
                                     eventosFiltrados={eventosFiltrados}
                                     periodosBloqueio={periodosBloqueio}
@@ -1655,7 +1689,8 @@ function CalendarioCronograma({ userInfo }) {
                                     selectedEventosIds={selectedEventosIds}
                                     setSelectedEventosIds={setSelectedEventosIds}
                                 />
-                            ))}
+                                );
+                            })}
                         </Grid>
                     );
                 })())}

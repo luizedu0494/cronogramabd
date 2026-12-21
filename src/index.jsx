@@ -9,6 +9,8 @@ import reportWebVitals from './reportWebVitals'; // Opcional, para métricas de 
 import { AuthProvider } from './AuthContext'; 
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { persistQueryClient } from '@tanstack/react-query-persist-client';
+import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
 import { Toaster } from 'sonner';
 import ErrorBoundary from './components/ErrorBoundary';
 
@@ -20,6 +22,23 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+if (typeof window !== 'undefined') {
+  try {
+    const persister = createSyncStoragePersister({ storage: window.localStorage });
+    persistQueryClient({
+      queryClient,
+      persister,
+      maxAge: 1000 * 60 * 60 * 12, // 12h
+      dehydrateOptions: {
+        // LGPD: nunca persistir dados pessoais (usuários/professores) em localStorage
+        shouldDehydrateQuery: (q) => !['usuarios', 'users', 'professores'].includes(String(q.queryKey?.[0])),
+      },
+    });
+  } catch {
+    // Ignora se localStorage estiver bloqueado
+  }
+}
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(

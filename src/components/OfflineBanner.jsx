@@ -23,7 +23,7 @@ export default function OfflineBanner() {
   return (
     <Box className="no-print">
       <Alert severity="warning" icon={<WifiOffIcon fontSize="inherit" />} sx={{ borderRadius: 0, py: 0.25 }}>
-        Sem conexão com a internet — o aplicativo abre, mas alterações e novos dados precisam de conexão.
+        Sem conexão com a internet — exibindo dados públicos em cache local. Alterações exigem conexão.
       </Alert>
     </Box>
   );
