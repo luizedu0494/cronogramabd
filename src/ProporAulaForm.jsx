@@ -78,29 +78,6 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
     const [searchParams] = useSearchParams();
     const { ativos: labsAtivos, tipos: tiposLab } = useLaboratorios();
     const { ativos: professoresAtivos, sugerirProfessor, refetch: refetchProfessores } = useProfessores(Boolean(userInfo));
-
-    useEffect(() => {
-        if (aulaId) return;
-        const labParam = searchParams.get('lab');
-        const dataParam = searchParams.get('data');
-        const horarioParam = searchParams.get('horario');
-        if (!labParam && !dataParam && !horarioParam) return;
-
-        setFormData((prev) => {
-            const next = { ...prev };
-            if (dataParam && dayjs(dataParam).isValid()) {
-                next.dataInicio = dayjs(dataParam);
-            }
-            if (horarioParam) {
-                next.horarioSlotString = [horarioParam];
-            }
-            if (labParam) {
-                const labInfo = (labsAtivos || []).find((l) => l.name === labParam);
-                next.dynamicLabs = [{ tipo: labInfo?.tipo || '', laboratorios: [labParam] }];
-            }
-            return next;
-        });
-    }, [searchParams, aulaId, labsAtivos]);
     const primeiroSlot = formData.horarioSlotString?.[0];
     const [ocupInicioISO, ocupFimISO] = React.useMemo(() => {
         if (!formData.dataInicio || !dayjs(formData.dataInicio).isValid() || !primeiroSlot) return [null, null];
@@ -183,6 +160,29 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
     const location = useLocation();
     const { aulaId: paramAulaId } = useParams();
     const aulaId = propAulaId || paramAulaId;
+
+    useEffect(() => {
+        if (aulaId) return;
+        const labParam = searchParams.get('lab');
+        const dataParam = searchParams.get('data');
+        const horarioParam = searchParams.get('horario');
+        if (!labParam && !dataParam && !horarioParam) return;
+
+        setFormData((prev) => {
+            const next = { ...prev };
+            if (dataParam && dayjs(dataParam).isValid()) {
+                next.dataInicio = dayjs(dataParam);
+            }
+            if (horarioParam) {
+                next.horarioSlotString = [horarioParam];
+            }
+            if (labParam) {
+                const labInfo = (labsAtivos || []).find((l) => l.name === labParam);
+                next.dynamicLabs = [{ tipo: labInfo?.tipo || '', laboratorios: [labParam] }];
+            }
+            return next;
+        });
+    }, [searchParams, aulaId, labsAtivos]);
 
     useEffect(() => {
         if (aulaId) {
