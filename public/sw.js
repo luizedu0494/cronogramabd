@@ -1,10 +1,12 @@
 // Service Worker PWA (Offline App Shell + W3C Web Push API Nativa com VAPID)
-const CACHE = 'cronolab-shell-v1';
+const CACHE = 'cronolab-shell-v2';
 const SHELL = ['/', '/index.html', '/manifest.json', '/logo192.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).catch(() => undefined)
+    caches.open(CACHE).then((cache) =>
+      Promise.all(SHELL.map((url) => cache.add(url).catch(() => console.warn('SW: falha ao cachear', url))))
+    )
   );
   self.skipWaiting();
 });

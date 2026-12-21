@@ -13,6 +13,18 @@ function escapeIcs(text: string): string {
     .replace(/\r?\n/g, '\\n');
 }
 
+// RFC 5545: dobra linhas com mais de 75 caracteres
+function foldIcsLine(line: string): string {
+  if (line.length <= 75) return line;
+  const parts = [line.slice(0, 75)];
+  let pos = 75;
+  while (pos < line.length) {
+    parts.push(' ' + line.slice(pos, pos + 74));
+    pos += 74;
+  }
+  return parts.join('\r\n');
+}
+
 serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*' } });
@@ -22,6 +34,7 @@ serve(async (req: Request) => {
     const url = new URL(req.url);
     const cursoFiltro = url.searchParams.get('curso');
     const turnoFiltro = url.searchParams.get('turno');
+    const labFiltro = url.searchParams.get('lab');
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -29,12 +42,26 @@ serve(async (req: Request) => {
 
     const ontem = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
-    // Consulta estritamente pública (LGPD): sem professor_nome nem dados pessoais
-    const { data: aulas, error } = await supabase
+    // Consulta estritamente pública (LGPD): sem professor_nome nem dados pessoais.
+    // Quando ?curso= é informado, filtra via !inner join antes do limit.
+    const selectStr = cursoFiltro
+      ? 'id, assunto, laboratorio, horario_slot, data_inicio, data_fim, aula_cursos!inner(curso)'
+      : 'id, assunto, laboratorio, horario_slot, data_inicio, data_fim, aula_cursos(curso)';
+
+    let query = supabase
       .from('aulas')
-      .select('id, assunto, laboratorio, horario_slot, data_inicio, data_fim, aula_cursos(curso)')
+      .select(selectStr)
       .eq('status', 'aprovada')
-      .gte('data_inicio', ontem)
+      .gte('data_inicio', ontem);
+
+    if (cursoFiltro) {
+      query = query.eq('aula_cursos.curso', cursoFiltro);
+    }
+    if (labFiltro) {
+      query = query.eq('laboratorio', labFiltro);
+    }
+
+    const { data: aulas, error } = await query
       .order('data_inicio', { ascending: true })
       .limit(500);
 
@@ -49,13 +76,14 @@ serve(async (req: Request) => {
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
       'X-WR-CALNAME:CronoLab CESMAC',
+      'REFRESH-INTERVAL;VALUE=DURATION:PT1H',
+      'X-PUBLISHED-TTL:PT1H',
     ];
 
     for (const a of aulas || []) {
       const cursos = Array.isArray((a as any).aula_cursos)
         ? (a as any).aula_cursos.map((c: any) => c.curso).filter(Boolean)
         : [];
-      if (cursoFiltro && !cursos.includes(cursoFiltro)) continue;
 
       if (turnoFiltro && a.data_inicio) {
         const hora = Number(
@@ -80,9 +108,9 @@ serve(async (req: Request) => {
         `DTSTAMP:${formatIcsDate(new Date().toISOString())}`,
         `DTSTART:${dtStart}`,
         `DTEND:${dtEnd}`,
-        `SUMMARY:${escapeIcs(`${a.assunto} (${a.laboratorio})`)}`,
-        `LOCATION:${escapeIcs(a.laboratorio)}`,
-        `DESCRIPTION:${escapeIcs(`Horário: ${a.horario_slot || ''} | Cursos: ${cursos.join(', ') || 'Geral'}`)}`,
+        foldIcsLine(`SUMMARY:${escapeIcs(`${a.assunto} (${a.laboratorio})`)}`),
+        foldIcsLine(`LOCATION:${escapeIcs(a.laboratorio)}`),
+        foldIcsLine(`DESCRIPTION:${escapeIcs(`Horário: ${a.horario_slot || ''} | Cursos: ${cursos.join(', ') || 'Geral'}`)}`),
         'END:VEVENT'
       );
     }

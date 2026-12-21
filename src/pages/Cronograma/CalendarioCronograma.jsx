@@ -159,6 +159,10 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
                                 <ListItemIcon><EditIcon fontSize="small" /></ListItemIcon>
                                 <ListItemText primary="Editar" />
                             </MenuItem>
+                            <MenuItem onClick={() => { compartilharAulaWhatsApp(aula); setAnchorEl(null); }}>
+                                <ListItemIcon><ShareIcon fontSize="small" /></ListItemIcon>
+                                <ListItemText primary="Compartilhar no WhatsApp" />
+                            </MenuItem>
                             <MenuItem onClick={() => { onDelete(aula); setAnchorEl(null); }} sx={{ color: 'error.main' }}>
                                 <ListItemIcon><DeleteIcon fontSize="small" sx={{ color: 'error.main' }} /></ListItemIcon>
                                 <ListItemText primary="Excluir" />
@@ -921,6 +925,9 @@ function CalendarioCronograma({ userInfo }) {
         }
     };
 
+    const [atalhosOpen, setAtalhosOpen] = useState(false);
+    const buscaAssuntoRef = React.useRef(null);
+
     useAtalhos({
         t: handleToday,
         arrowleft: handlePrev,
@@ -928,6 +935,11 @@ function CalendarioCronograma({ userInfo }) {
         d: () => setViewMode('day'),
         s: () => setViewMode('week'),
         n: () => { if (!isPublicViewer) setIsAddModalOpen(true); },
+        '?': () => setAtalhosOpen((v) => !v),
+        '/': () => {
+            setFiltrosVisiveis(true);
+            setTimeout(() => buscaAssuntoRef.current?.focus(), 120);
+        },
     });
 
     const handleBulkDelete = async () => {
@@ -1379,7 +1391,7 @@ function CalendarioCronograma({ userInfo }) {
                             <Grid container spacing={2} alignItems="center" sx={{ flexWrap: 'wrap', width: '100%' }}>
                                 <Grid size={{ xs: 12, sm: 12, md: 3 }} sx={{ width: '100%', flexBasis: { xs: '100%', md: '25%' } }}>
                                     <Tooltip title={abaCalendario === 'grade' ? "Filtro de Assunto não se aplica à Grade de Disponibilidade" : ""}>
-                                        <TextField fullWidth size="small" label="Buscar Assunto" disabled={abaCalendario === 'grade'} value={filtros.assunto} onChange={(e) => setFiltros({...filtros, assunto: e.target.value})} InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }} />
+                                        <TextField inputRef={buscaAssuntoRef} fullWidth size="small" label="Buscar Assunto" disabled={abaCalendario === 'grade'} value={filtros.assunto} onChange={(e) => setFiltros({...filtros, assunto: e.target.value})} InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }} />
                                     </Tooltip>
                                 </Grid>
                                 <Grid size={{ xs: 12, sm: 6, md: 3 }} sx={{ width: '100%', flexBasis: { xs: '100%', sm: '50%', md: '25%' } }}>
@@ -1644,6 +1656,24 @@ function CalendarioCronograma({ userInfo }) {
                     <DialogContent sx={{ mt: 2 }}>
                         <ProporAulaForm userInfo={userInfo} currentUser={userInfo?.uid ? { uid: userInfo.uid } : null} aulaId={aulaParaAcao?.id} onCancel={() => setIsEditModalOpen(false)} onSuccess={() => { setIsEditModalOpen(false); fetchDados(); }} />
                     </DialogContent>
+                </Dialog>
+
+                <Dialog open={atalhosOpen} onClose={() => setAtalhosOpen(false)} maxWidth="xs" fullWidth>
+                    <DialogTitle>⌨️ Atalhos de Teclado</DialogTitle>
+                    <DialogContent>
+                        <Box component="ul" sx={{ pl: 2.5, m: 0, '& li': { mb: 0.8 } }}>
+                            <li><strong>T</strong> — Ir para Hoje</li>
+                            <li><strong>← / →</strong> — Semana ou dia anterior / seguinte</li>
+                            <li><strong>D / S</strong> — Alternar visão Dia / Semana</li>
+                            <li><strong>N</strong> — Nova aula</li>
+                            <li><strong>/</strong> — Buscar por assunto</li>
+                            <li><strong>Ctrl + K</strong> — Busca rápida (Command Palette)</li>
+                            <li><strong>?</strong> — Abrir ou fechar esta ajuda</li>
+                        </Box>
+                    </DialogContent>
+                    <DialogActions>
+                        <Button onClick={() => setAtalhosOpen(false)}>Fechar</Button>
+                    </DialogActions>
                 </Dialog>
 
                 <Dialog open={minhaTurmaOpen} onClose={() => setMinhaTurmaOpen(false)} maxWidth="xs" fullWidth>

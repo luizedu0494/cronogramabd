@@ -1621,13 +1621,17 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                             const primeiro = conflitos[0].novaAula;
                             const labAtual = (labsAtivos || []).find((l) => l.name === primeiro.laboratorioSelecionado);
                             const alternativasLabs = (labsAtivos || [])
-                                .filter((l) => l.name !== primeiro.laboratorioSelecionado && (!labAtual?.tipo || l.tipo === labAtual.tipo))
+                                .filter((l) =>
+                                    l.name !== primeiro.laboratorioSelecionado &&
+                                    (!labAtual?.tipo || l.tipo === labAtual.tipo) &&
+                                    !ocupacaoPorLab?.[l.name]
+                                )
                                 .slice(0, 3);
                             if (alternativasLabs.length === 0) return null;
                             return (
                                 <Box sx={{ mt: 2, p: 1.5, borderRadius: 2, bgcolor: 'action.hover' }}>
                                     <Typography variant="caption" fontWeight={700} display="block" sx={{ mb: 1 }}>
-                                        💡 Sugestões de laboratórios similares para testar:
+                                        💡 Laboratórios similares livres neste horário:
                                     </Typography>
                                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                                         {alternativasLabs.map((alt) => (

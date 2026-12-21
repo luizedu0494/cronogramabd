@@ -4,7 +4,7 @@ import { getAulasSelectCols } from './utils/aulaQueries';
 import {
     Button, Container, Paper, Typography, Box, CircularProgress, Alert, Snackbar,
     FormControl, InputLabel, Select, MenuItem, TextField, Grid, OutlinedInput, Chip,
-    Checkbox, FormControlLabel, FormGroup, Tooltip, Divider
+    Checkbox, FormControlLabel, FormGroup, Tooltip, Divider, Stack
 } from '@mui/material';
 import ClearIcon from '@mui/icons-material/Clear';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
@@ -933,29 +933,59 @@ function DownloadCronograma() {
                         </Grid>
 
                         <Grid item xs={12}>
-                            <Button
-                                fullWidth
-                                variant="outlined"
-                                color="primary"
-                                startIcon={<EventIcon />}
-                                onClick={() => {
-                                    const base = import.meta.env.VITE_SUPABASE_URL || '';
-                                    if (!base) return;
-                                    const host = base.replace(/^https?:\/\//, '').replace(/\/$/, '');
-                                    const params = new URLSearchParams();
-                                    if (cursos.length === 1) params.set('curso', cursos[0]);
-                                    const qs = params.toString();
-                                    const webcalUrl = `webcal://${host}/functions/v1/calendario-ics${qs ? `?${qs}` : ''}`;
-                                    navigator.clipboard?.writeText(webcalUrl).catch(() => {});
-                                    setFeedback({
-                                        open: true,
-                                        message: `Link de assinatura copiado! Cole no Google Agenda / Outlook: ${webcalUrl}`,
-                                        severity: 'info',
-                                    });
-                                }}
-                            >
-                                Assinar Calendário Automático (webcal://)
-                            </Button>
+                            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                                <Button
+                                    fullWidth
+                                    variant="outlined"
+                                    color="primary"
+                                    startIcon={<EventIcon />}
+                                    onClick={() => {
+                                        const base = import.meta.env.VITE_SUPABASE_URL || '';
+                                        if (!base) return;
+                                        const host = base.replace(/^https?:\/\//, '').replace(/\/$/, '');
+                                        const params = new URLSearchParams();
+                                        if (filtros.cursosFiltro?.length === 1) params.set('curso', filtros.cursosFiltro[0]);
+                                        if (filtros.laboratorioFiltro?.length === 1) params.set('lab', filtros.laboratorioFiltro[0]);
+                                        const qs = params.toString();
+                                        const webcalUrl = `webcal://${host}/functions/v1/calendario-ics${qs ? `?${qs}` : ''}`;
+                                        navigator.clipboard?.writeText(webcalUrl).catch(() => {});
+                                        if (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
+                                            window.location.href = webcalUrl;
+                                        }
+                                        setFeedback({
+                                            open: true,
+                                            message: `Link webcal:// copiado! ${webcalUrl}`,
+                                            severity: 'info',
+                                        });
+                                    }}
+                                >
+                                    Assinar no App (webcal://)
+                                </Button>
+                                <Button
+                                    fullWidth
+                                    variant="outlined"
+                                    color="secondary"
+                                    startIcon={<EventIcon />}
+                                    onClick={() => {
+                                        const base = import.meta.env.VITE_SUPABASE_URL || '';
+                                        if (!base) return;
+                                        const host = base.replace(/^https?:\/\//, '').replace(/\/$/, '');
+                                        const params = new URLSearchParams();
+                                        if (filtros.cursosFiltro?.length === 1) params.set('curso', filtros.cursosFiltro[0]);
+                                        if (filtros.laboratorioFiltro?.length === 1) params.set('lab', filtros.laboratorioFiltro[0]);
+                                        const qs = params.toString();
+                                        const httpsUrl = `https://${host}/functions/v1/calendario-ics${qs ? `?${qs}` : ''}`;
+                                        navigator.clipboard?.writeText(httpsUrl).catch(() => {});
+                                        setFeedback({
+                                            open: true,
+                                            message: `URL HTTPS copiada para Google Agenda ("Por URL")!`,
+                                            severity: 'success',
+                                        });
+                                    }}
+                                >
+                                    Copiar URL Google Agenda (https://)
+                                </Button>
+                            </Stack>
                         </Grid>
 
                         <Grid item xs={12} sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1 }}>

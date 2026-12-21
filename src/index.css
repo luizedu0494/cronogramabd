@@ -134,8 +134,20 @@ a:focus-visible,
 
 /* Impressão limpa do cronograma */
 @media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
   header,
   nav,
+  button,
+  .MuiTabs-root,
   .MuiAppBar-root,
   .MuiDrawer-root,
   .MuiBottomNavigation-root,
@@ -143,11 +155,16 @@ a:focus-visible,
     display: none !important;
   }
 
-  body,
   .MuiPaper-root {
+    break-inside: avoid;
     background: #ffffff !important;
     color: #000000 !important;
     box-shadow: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
   }
 }
 

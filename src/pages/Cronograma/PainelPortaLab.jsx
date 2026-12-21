@@ -1,8 +1,11 @@
-import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { useParams } from 'react-router-dom';
-import { Box, Typography, Paper, Chip, Stack, CircularProgress, Divider } from '@mui/material';
+import { Box, Typography, Paper, Chip, Stack, CircularProgress, Divider, IconButton, Tooltip } from '@mui/material';
+import FullscreenIcon from '@mui/icons-material/Fullscreen';
+import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
+import QRCode from 'qrcode';
 import { supabase } from '../../supabaseConfig';
 import { useLaboratorios } from '../../hooks/useLaboratorios';
 import cesmacLogo from '../../assets/images/cesmac-logo.png';
@@ -13,9 +16,14 @@ export default function PainelPortaLab() {
   const { labId } = useParams();
   const { todos: todosLabs } = useLaboratorios();
   const [agora, setAgora] = useState(() => dayjs());
+  const [ultimaAtualizacao, setUltimaAtualizacao] = useState(() => dayjs());
+  const [falhaAtualizacao, setFalhaAtualizacao] = useState(false);
   const [aulasHoje, setAulasHoje] = useState([]);
   const [eventosHoje, setEventosHoje] = useState([]);
   const [carregando, setCarregando] = useState(true);
+  const [qrDataUrl, setQrDataUrl] = useState('');
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const debounceRef = useRef(null);
 
   const labInfo = useMemo(() => {
     const alvo = decodeURIComponent(labId || '').toLowerCase();
@@ -35,7 +43,7 @@ export default function PainelPortaLab() {
     const fimDia = dayjs().endOf('day').toISOString();
 
     try {
-      const [{ data: aulasData }, { data: eventosData }] = await Promise.all([
+      const [{ data: aulasData, error: aErr }, { data: eventosData, error: eErr }] = await Promise.all([
         supabase
           .from('aulas')
           .select('id, assunto, laboratorio, horario_slot, data_inicio, data_fim, is_revisao, is_prova')
@@ -51,18 +59,30 @@ export default function PainelPortaLab() {
           .gte('data_fim', inicioDia),
       ]);
 
+      if (aErr || eErr) throw aErr || eErr;
+
       setAulasHoje(aulasData || []);
       setEventosHoje(
         (eventosData || []).filter(
           (ev) => !ev.laboratorio || ev.laboratorio === 'Todos' || ev.laboratorio === labNome
         )
       );
+      setUltimaAtualizacao(dayjs());
+      setFalhaAtualizacao(false);
     } catch (err) {
       console.error('Erro ao carregar painel do laboratório:', err);
+      setFalhaAtualizacao(true);
     } finally {
       setCarregando(false);
     }
   }, [labNome]);
+
+  const agendarRefresh = useCallback(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      carregarAgendaDia();
+    }, 1500);
+  }, [carregarAgendaDia]);
 
   useEffect(() => {
     carregarAgendaDia();
@@ -71,16 +91,71 @@ export default function PainelPortaLab() {
 
     const channel = supabase
       .channel(`painel_lab_${labNome}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'aulas' }, carregarAgendaDia)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'eventos_manutencao' }, carregarAgendaDia)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'aulas', filter: `laboratorio=eq.${labNome}` },
+        agendarRefresh
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'eventos_manutencao' },
+        agendarRefresh
+      )
       .subscribe();
 
     return () => {
       clearInterval(timer);
       clearInterval(refresh);
+      if (debounceRef.current) clearTimeout(debounceRef.current);
       supabase.removeChannel(channel);
     };
-  }, [labNome, carregarAgendaDia]);
+  }, [labNome, carregarAgendaDia, agendarRefresh]);
+
+  // Wake Lock API para TVs/tablets não apagarem a tela
+  useEffect(() => {
+    let wakeLock = null;
+    const solicitarWakeLock = async () => {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch {
+        // Ignora se navegador/dispositivo bloquear
+      }
+    };
+    solicitarWakeLock();
+    const onVisChange = () => {
+      if (document.visibilityState === 'visible') solicitarWakeLock();
+    };
+    document.addEventListener('visibilitychange', onVisChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisChange);
+      wakeLock?.release?.().catch(() => {});
+    };
+  }, []);
+
+  // Gerar QR Code localmente no navegador (funciona offline e sem envio a terceiros)
+  const consultaUrl = `${window.location.origin}/#/consulta-disponibilidade?lab=${encodeURIComponent(labNome)}`;
+  useEffect(() => {
+    if (!labNome) return;
+    QRCode.toDataURL(consultaUrl, { width: 150, margin: 1 })
+      .then((url) => setQrDataUrl(url))
+      .catch(() => setQrDataUrl(''));
+  }, [consultaUrl, labNome]);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+        setIsFullscreen(true);
+      } else {
+        await document.exitFullscreen();
+        setIsFullscreen(false);
+      }
+    } catch {
+      // Ignora se não suportado
+    }
+  };
 
   const { aulaAtual, proximasAulas, livreAte } = useMemo(() => {
     const ordenadas = (aulasHoje || [])
@@ -100,9 +175,7 @@ export default function PainelPortaLab() {
 
   const horaAtual = agora.hour() + agora.minute() / 60;
   const foraDeHorario = horaAtual >= 22.5 || horaAtual < 6.5;
-
-  const consultaUrl = `${window.location.origin}/#/consulta-disponibilidade?lab=${encodeURIComponent(labNome)}`;
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(consultaUrl)}`;
+  const desatualizado = falhaAtualizacao || agora.diff(ultimaAtualizacao, 'minute') > 5;
 
   return (
     <Box
@@ -135,9 +208,22 @@ export default function PainelPortaLab() {
               </Typography>
             </Box>
           </Stack>
-          <Typography variant="h2" fontWeight={800} sx={{ fontVariantNumeric: 'tabular-nums' }}>
-            {agora.format('HH:mm')}
-          </Typography>
+          <Stack direction="row" spacing={2} alignItems="center">
+            <Chip
+              size="small"
+              color={desatualizado ? 'error' : 'default'}
+              label={`Atualizado às ${ultimaAtualizacao.format('HH:mm')}`}
+              sx={{ color: '#E8EDF5', bgcolor: desatualizado ? undefined : 'rgba(255,255,255,0.08)' }}
+            />
+            <Tooltip title={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}>
+              <IconButton onClick={toggleFullscreen} sx={{ color: '#E8EDF5' }}>
+                {isFullscreen ? <FullscreenExitIcon /> : <FullscreenIcon />}
+              </IconButton>
+            </Tooltip>
+            <Typography variant="h2" fontWeight={800} sx={{ fontVariantNumeric: 'tabular-nums' }}>
+              {agora.format('HH:mm')}
+            </Typography>
+          </Stack>
         </Stack>
 
         {carregando ? (
@@ -216,7 +302,7 @@ export default function PainelPortaLab() {
         )}
       </Box>
 
-      {/* Rodapé com QR Code */}
+      {/* Rodapé com QR Code local */}
       <Stack direction="row" justifyContent="space-between" alignItems="center" mt={4} pt={2} borderTop="1px solid rgba(255,255,255,0.1)">
         <Box>
           <Typography variant="subtitle1" fontWeight={700}>
@@ -226,9 +312,11 @@ export default function PainelPortaLab() {
             Aponte a câmera para o QR Code ao lado para ver os horários livres deste laboratório.
           </Typography>
         </Box>
-        <Box sx={{ bgcolor: '#ffffff', p: 1, borderRadius: 2 }}>
-          <img src={qrUrl} alt={`QR Code ${labNome}`} width={110} height={110} style={{ display: 'block' }} />
-        </Box>
+        {qrDataUrl && (
+          <Box sx={{ bgcolor: '#ffffff', p: 1, borderRadius: 2 }}>
+            <img src={qrDataUrl} alt={`QR Code ${labNome}`} width={110} height={110} style={{ display: 'block' }} />
+          </Box>
+        )}
       </Stack>
     </Box>
   );
