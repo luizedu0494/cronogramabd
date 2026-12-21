@@ -74,6 +74,7 @@ const GerenciarEventosAvancado = lazyWithRetry(() => import('./GerenciarEventosA
 const ConsultaDisponibilidade = lazyWithRetry(() => import('./ConsultaDisponibilidade'));
 const BackupSistema = lazyWithRetry(() => import('./pages/Gerenciar/BackupSistema'));
 const DashboardKPI = lazyWithRetry(() => import('./pages/Dashboard/DashboardKPI'));
+const PainelPortaLab = lazyWithRetry(() => import('./pages/Cronograma/PainelPortaLab'));
 
 
 const LoadingFallback = () => (<Box display="flex" justifyContent="center" alignItems="center" height="80vh"><CircularProgress /></Box>);
@@ -1104,6 +1105,7 @@ function App() {
                     <OfflineBanner />
                     <Suspense fallback={<LoadingFallback />}>
                         <Routes>
+                            <Route path="/painel/lab/:labId" element={<PainelPortaLab />} />
                              {!user ? (
                                 <Route 
                                     path="*" 

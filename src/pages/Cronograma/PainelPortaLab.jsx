@@ -1,0 +1,235 @@
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import { useParams } from 'react-router-dom';
+import { Box, Typography, Paper, Chip, Stack, CircularProgress, Divider } from '@mui/material';
+import dayjs from 'dayjs';
+import 'dayjs/locale/pt-br';
+import { supabase } from '../../supabaseConfig';
+import { useLaboratorios } from '../../hooks/useLaboratorios';
+import cesmacLogo from '../../assets/images/cesmac-logo.png';
+
+dayjs.locale('pt-br');
+
+export default function PainelPortaLab() {
+  const { labId } = useParams();
+  const { todos: todosLabs } = useLaboratorios();
+  const [agora, setAgora] = useState(() => dayjs());
+  const [aulasHoje, setAulasHoje] = useState([]);
+  const [eventosHoje, setEventosHoje] = useState([]);
+  const [carregando, setCarregando] = useState(true);
+
+  const labInfo = useMemo(() => {
+    const alvo = decodeURIComponent(labId || '').toLowerCase();
+    return (todosLabs || []).find(
+      (l) =>
+        (l.slug && l.slug.toLowerCase() === alvo) ||
+        String(l.dbId) === alvo ||
+        l.name.toLowerCase() === alvo
+    );
+  }, [todosLabs, labId]);
+
+  const labNome = labInfo?.name || decodeURIComponent(labId || '');
+
+  const carregarAgendaDia = useCallback(async () => {
+    if (!labNome) return;
+    const inicioDia = dayjs().startOf('day').toISOString();
+    const fimDia = dayjs().endOf('day').toISOString();
+
+    try {
+      const [{ data: aulasData }, { data: eventosData }] = await Promise.all([
+        supabase
+          .from('aulas')
+          .select('id, assunto, laboratorio, horario_slot, data_inicio, data_fim, is_revisao, is_prova')
+          .eq('status', 'aprovada')
+          .eq('laboratorio', labNome)
+          .gte('data_inicio', inicioDia)
+          .lte('data_inicio', fimDia)
+          .order('data_inicio', { ascending: true }),
+        supabase
+          .from('eventos_manutencao')
+          .select('id, titulo, tipo, laboratorio, data_inicio, data_fim')
+          .lte('data_inicio', fimDia)
+          .gte('data_fim', inicioDia),
+      ]);
+
+      setAulasHoje(aulasData || []);
+      setEventosHoje(
+        (eventosData || []).filter(
+          (ev) => !ev.laboratorio || ev.laboratorio === 'Todos' || ev.laboratorio === labNome
+        )
+      );
+    } catch (err) {
+      console.error('Erro ao carregar painel do laboratório:', err);
+    } finally {
+      setCarregando(false);
+    }
+  }, [labNome]);
+
+  useEffect(() => {
+    carregarAgendaDia();
+    const timer = setInterval(() => setAgora(dayjs()), 30_000);
+    const refresh = setInterval(carregarAgendaDia, 120_000);
+
+    const channel = supabase
+      .channel(`painel_lab_${labNome}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'aulas' }, carregarAgendaDia)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'eventos_manutencao' }, carregarAgendaDia)
+      .subscribe();
+
+    return () => {
+      clearInterval(timer);
+      clearInterval(refresh);
+      supabase.removeChannel(channel);
+    };
+  }, [labNome, carregarAgendaDia]);
+
+  const { aulaAtual, proximasAulas, livreAte } = useMemo(() => {
+    const ordenadas = (aulasHoje || [])
+      .map((a) => ({
+        ...a,
+        ini: dayjs(a.data_inicio),
+        fim: a.data_fim ? dayjs(a.data_fim) : dayjs(a.data_inicio).add(2, 'hour'),
+      }))
+      .sort((a, b) => a.ini.diff(b.ini));
+
+    const atual = ordenadas.find((a) => agora.isAfter(a.ini) && agora.isBefore(a.fim)) || null;
+    const proximas = ordenadas.filter((a) => a.ini.isAfter(agora));
+    const ate = !atual && proximas.length > 0 ? proximas[0].ini.format('HH:mm') : null;
+
+    return { aulaAtual: atual, proximasAulas: proximas, livreAte: ate };
+  }, [aulasHoje, agora]);
+
+  const horaAtual = agora.hour() + agora.minute() / 60;
+  const foraDeHorario = horaAtual >= 22.5 || horaAtual < 6.5;
+
+  const consultaUrl = `${window.location.origin}/#/consulta-disponibilidade?lab=${encodeURIComponent(labNome)}`;
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(consultaUrl)}`;
+
+  return (
+    <Box
+      sx={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1300,
+        overflowY: 'auto',
+        bgcolor: '#0B0F18',
+        color: '#E8EDF5',
+        p: { xs: 2.5, md: 5 },
+        opacity: foraDeHorario ? 0.35 : 1,
+        transition: 'opacity 0.5s ease',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+      }}
+    >
+      <Box>
+        {/* Cabeçalho */}
+        <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={2} mb={4}>
+          <Stack direction="row" spacing={2} alignItems="center">
+            <img src={cesmacLogo} alt="CESMAC" style={{ height: 48 }} />
+            <Box>
+              <Typography variant="h4" fontWeight={800} sx={{ color: '#4AADE8' }}>
+                {labNome || 'Laboratório'}
+              </Typography>
+              <Typography variant="body1" sx={{ color: '#A0AEC0', textTransform: 'capitalize' }}>
+                {agora.format('dddd, DD [de] MMMM [de] YYYY')}
+              </Typography>
+            </Box>
+          </Stack>
+          <Typography variant="h2" fontWeight={800} sx={{ fontVariantNumeric: 'tabular-nums' }}>
+            {agora.format('HH:mm')}
+          </Typography>
+        </Stack>
+
+        {carregando ? (
+          <Box display="flex" justifyContent="center" py={8}>
+            <CircularProgress color="primary" />
+          </Box>
+        ) : (
+          <Stack spacing={3}>
+            {eventosHoje.length > 0 && (
+              <Paper sx={{ p: 2.5, bgcolor: 'rgba(244, 67, 54, 0.16)', border: '1px solid #EF5350', borderRadius: 3 }}>
+                <Typography variant="h6" fontWeight={700} color="#FF8A80">
+                  🛠️ Bloqueio / Evento Hoje: {eventosHoje[0].titulo}
+                </Typography>
+              </Paper>
+            )}
+
+            {/* Status Atual */}
+            <Paper
+              sx={{
+                p: { xs: 3, md: 4 },
+                borderRadius: 3,
+                bgcolor: '#131826',
+                borderLeft: `8px solid ${aulaAtual ? '#EF5350' : '#66BB6A'}`,
+              }}
+            >
+              <Chip
+                label={aulaAtual ? 'OCUPADO AGORA' : livreAte ? `LIVRE ATÉ ${livreAte}` : 'LIVRE HOJE'}
+                color={aulaAtual ? 'error' : 'success'}
+                sx={{ fontWeight: 800, fontSize: '0.95rem', mb: 2 }}
+              />
+              {aulaAtual ? (
+                <>
+                  <Typography variant="h3" fontWeight={800} gutterBottom>
+                    {aulaAtual.assunto}
+                  </Typography>
+                  <Typography variant="h6" sx={{ color: '#A0AEC0' }}>
+                    Horário: {aulaAtual.horario_slot || `${aulaAtual.ini.format('HH:mm')} – ${aulaAtual.fim.format('HH:mm')}`}
+                  </Typography>
+                </>
+              ) : (
+                <Typography variant="h4" fontWeight={700} sx={{ color: '#E8EDF5' }}>
+                  {livreAte
+                    ? `Sem aulas até às ${livreAte}.`
+                    : 'Nenhuma aula programada para o restante do dia.'}
+                </Typography>
+              )}
+            </Paper>
+
+            {/* Próximas aulas */}
+            <Paper sx={{ p: 3, borderRadius: 3, bgcolor: '#131826' }}>
+              <Typography variant="h6" fontWeight={700} sx={{ color: '#4AADE8', mb: 2 }}>
+                Próximas Aulas Hoje
+              </Typography>
+              {proximasAulas.length === 0 ? (
+                <Typography variant="body1" sx={{ color: '#A0AEC0' }}>
+                  Nenhuma próxima aula para hoje.
+                </Typography>
+              ) : (
+                <Stack divider={<Divider sx={{ borderColor: 'rgba(255,255,255,0.08)' }} />} spacing={1.5}>
+                  {proximasAulas.slice(0, 5).map((a) => (
+                    <Stack key={a.id} direction="row" justifyContent="space-between" alignItems="center">
+                      <Typography variant="h6" fontWeight={600}>
+                        {a.assunto}
+                      </Typography>
+                      <Chip
+                        label={a.horario_slot || `${a.ini.format('HH:mm')} – ${a.fim.format('HH:mm')}`}
+                        variant="outlined"
+                        sx={{ color: '#E8EDF5', borderColor: 'rgba(255,255,255,0.25)', fontWeight: 700 }}
+                      />
+                    </Stack>
+                  ))}
+                </Stack>
+              )}
+            </Paper>
+          </Stack>
+        )}
+      </Box>
+
+      {/* Rodapé com QR Code */}
+      <Stack direction="row" justifyContent="space-between" alignItems="center" mt={4} pt={2} borderTop="1px solid rgba(255,255,255,0.1)">
+        <Box>
+          <Typography variant="subtitle1" fontWeight={700}>
+            Consulte a disponibilidade completa pelo celular
+          </Typography>
+          <Typography variant="body2" sx={{ color: '#A0AEC0' }}>
+            Aponte a câmera para o QR Code ao lado para ver os horários livres deste laboratório.
+          </Typography>
+        </Box>
+        <Box sx={{ bgcolor: '#ffffff', p: 1, borderRadius: 2 }}>
+          <img src={qrUrl} alt={`QR Code ${labNome}`} width={110} height={110} style={{ display: 'block' }} />
+        </Box>
+      </Stack>
+    </Box>
+  );
+}
