@@ -329,7 +329,7 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
                                     <strong>Professor:</strong> {professorVisivel}
                                 </Typography>
                             )}
-                            {aula.observacoes && aula.observacoes.trim() !== '' && (
+                            {!expanded && aula.observacoes && aula.observacoes.trim() !== '' && (
                                 <Tooltip title={aula.observacoes}>
                                     <Typography variant="caption" color="text.secondary" display="block" noWrap>
                                         <strong>Obs.:</strong> {aula.observacoes}
@@ -769,15 +769,6 @@ function CalendarioCronograma({ userInfo }) {
     const [turmaCursoSel, setTurmaCursoSel] = useState('');
     const [turmaTurnoSel, setTurmaTurnoSel] = useState('');
     const [legendaAberta, setLegendaAberta] = useState(false);
-    const [visoesSalvas, setVisoesSalvas] = useState(() => {
-        try {
-            return JSON.parse(localStorage.getItem('cronolab_visoes_salvas') || '[]');
-        } catch {
-            return [];
-        }
-    });
-    const [salvarVisaoOpen, setSalvarVisaoOpen] = useState(false);
-    const [nomeNovaVisao, setNomeNovaVisao] = useState('');
     
     const [filtrosVisiveis, setFiltrosVisiveis] = useState(() => {
         const parsed = lerFiltrosSalvos();
@@ -1413,16 +1404,6 @@ function CalendarioCronograma({ userInfo }) {
                             </Tooltip>
 
                             <Button variant={filtrosVisiveis ? "contained" : "outlined"} startIcon={<FilterListIcon />} onClick={() => setFiltrosVisiveis(!filtrosVisiveis)}>Outros Filtros</Button>
-                            <Button
-                                variant="outlined"
-                                size="small"
-                                onClick={() => {
-                                    setNomeNovaVisao('');
-                                    setSalvarVisaoOpen(true);
-                                }}
-                            >
-                                Salvar visão
-                            </Button>
 
                             {(!userInfo || userInfo?.role === 'visualizador') && (
                                 filtros.cursos.length > 0 || filtros.turno.length > 0 ? (
@@ -1747,38 +1728,19 @@ function CalendarioCronograma({ userInfo }) {
                         <Tab value="semana" label="Visão Cronograma" />
                         <Tab value="grade" label={<Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}><span aria-hidden="true">🟢</span> Grade Disponibilidade</Box>} />
                     </Tabs>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1, mt: 0.75 }}>
-                        <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', alignItems: 'center' }}>
-                            {visoesSalvas.map((v) => (
-                                <Chip
-                                    key={v.id}
-                                    size="small"
-                                    variant="outlined"
-                                    color="primary"
-                                    label={v.nome}
-                                    onClick={() => setFiltros(v.filtros)}
-                                    onDelete={() => {
-                                        const next = visoesSalvas.filter((x) => x.id !== v.id);
-                                        setVisoesSalvas(next);
-                                        localStorage.setItem('cronolab_visoes_salvas', JSON.stringify(next));
-                                    }}
-                                />
-                            ))}
-                        </Box>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, ml: 'auto' }}>
-                            <Chip
-                                size="small"
-                                variant={legendaAberta ? 'filled' : 'outlined'}
-                                label="Legenda"
-                                onClick={() => setLegendaAberta((prev) => !prev)}
-                            />
-                            {dadosOfflineEm && (
-                                <Chip size="small" color="warning" variant="outlined" label={`Offline · Dados de ${dadosOfflineEm}`} />
-                            )}
-                            <Typography variant="caption" color="text.secondary" role="status" aria-live="polite">
-                                {aulasFiltradas.length} aula(s) no filtro atual
-                            </Typography>
-                        </Box>
+                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mt: 0.75 }}>
+                        <Chip
+                            size="small"
+                            variant={legendaAberta ? 'filled' : 'outlined'}
+                            label="Legenda"
+                            onClick={() => setLegendaAberta((prev) => !prev)}
+                        />
+                        {dadosOfflineEm && (
+                            <Chip size="small" color="warning" variant="outlined" label={`Offline · Dados de ${dadosOfflineEm}`} />
+                        )}
+                        <Typography variant="caption" color="text.secondary" role="status" aria-live="polite">
+                            {aulasFiltradas.length} aula(s) no filtro atual
+                        </Typography>
                     </Box>
 
                     <Collapse in={legendaAberta}>
@@ -1792,41 +1754,6 @@ function CalendarioCronograma({ userInfo }) {
                             </Typography>
                         </Box>
                     </Collapse>
-
-                    <Dialog open={salvarVisaoOpen} onClose={() => setSalvarVisaoOpen(false)} maxWidth="xs" fullWidth>
-                        <DialogTitle>Salvar visão atual</DialogTitle>
-                        <DialogContent>
-                            <TextField
-                                autoFocus
-                                fullWidth
-                                size="small"
-                                label="Nome da visão (ex: Noturno + Enfermagem)"
-                                value={nomeNovaVisao}
-                                onChange={(e) => setNomeNovaVisao(e.target.value)}
-                                sx={{ mt: 1 }}
-                            />
-                        </DialogContent>
-                        <DialogActions>
-                            <Button onClick={() => setSalvarVisaoOpen(false)}>Cancelar</Button>
-                            <Button
-                                variant="contained"
-                                disabled={!nomeNovaVisao.trim()}
-                                onClick={() => {
-                                    const nova = {
-                                        id: String(Date.now()),
-                                        nome: nomeNovaVisao.trim(),
-                                        filtros,
-                                    };
-                                    const next = [...visoesSalvas, nova];
-                                    setVisoesSalvas(next);
-                                    localStorage.setItem('cronolab_visoes_salvas', JSON.stringify(next));
-                                    setSalvarVisaoOpen(false);
-                                }}
-                            >
-                                Salvar
-                            </Button>
-                        </DialogActions>
-                    </Dialog>
 
                     {abaCalendario === 'grade' && (
                         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', justifyContent: { xs: 'center', sm: 'flex-end' }, p: 1.5, bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.03)' : '#f8fafc', borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
