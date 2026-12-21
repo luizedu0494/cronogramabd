@@ -13,6 +13,8 @@ import {
   Box,
   Grid,
   CircularProgress,
+  FormControlLabel,
+  Checkbox,
 } from '@mui/material';
 import PrintIcon from '@mui/icons-material/Print';
 import QrCode2Icon from '@mui/icons-material/QrCode2';
@@ -46,14 +48,42 @@ const DESTINOS = {
 };
 
 export default function ImprimirQRLaboratorios() {
-  const { todos: labs, isLoading } = useLaboratorios();
+  const { todos: labs, tipos, isLoading } = useLaboratorios();
   const [destino, setDestino] = useState('disponibilidade');
+  const [tipoFiltro, setTipoFiltro] = useState('');
+  const [incluirQrSetor, setIncluirQrSetor] = useState(true);
   const [qrs, setQrs] = useState({});
+  const [qrSetorUrl, setQrSetorUrl] = useState('');
 
   const labsAtivos = useMemo(
-    () => (labs || []).filter((l) => l.ativo !== false),
-    [labs]
+    () =>
+      (labs || []).filter(
+        (l) => l.ativo !== false && (!tipoFiltro || (l.tipo || '').toLowerCase() === tipoFiltro.toLowerCase())
+      ),
+    [labs, tipoFiltro]
   );
+
+  const origin = window.location.origin;
+  const corredorUrl = tipoFiltro
+    ? `${origin}/#/painel?tipo=${encodeURIComponent(tipoFiltro)}`
+    : `${origin}/#/painel`;
+  const corredorHash = tipoFiltro
+    ? `#/painel?tipo=${encodeURIComponent(tipoFiltro)}`
+    : '#/painel';
+
+  useEffect(() => {
+    let cancelado = false;
+    QRCode.toDataURL(corredorUrl, { width: 320, margin: 2 })
+      .then((url) => {
+        if (!cancelado) setQrSetorUrl(url);
+      })
+      .catch(() => {
+        if (!cancelado) setQrSetorUrl('');
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [corredorUrl]);
 
   useEffect(() => {
     let cancelado = false;
@@ -82,8 +112,6 @@ export default function ImprimirQRLaboratorios() {
   }, [labsAtivos, destino]);
 
   const cfg = DESTINOS[destino] || DESTINOS.disponibilidade;
-  const origin = window.location.origin;
-  const corredorUrl = `${origin}/#/painel`;
 
   const copiarLink = (url, label) => {
     navigator.clipboard?.writeText(url).catch(() => {});
@@ -117,7 +145,24 @@ export default function ImprimirQRLaboratorios() {
             </Typography>
           </Box>
 
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }} flexWrap="wrap">
+            <FormControl size="small" sx={{ minWidth: 200 }}>
+              <InputLabel shrink>Setor / Tipo</InputLabel>
+              <Select
+                value={tipoFiltro}
+                onChange={(e) => setTipoFiltro(e.target.value)}
+                displayEmpty
+                input={<OutlinedInput notched label="Setor / Tipo" />}
+              >
+                <MenuItem value="">Todos os setores</MenuItem>
+                {(tipos || []).map((t) => (
+                  <MenuItem key={t.id || t.name} value={t.name}>
+                    {t.name}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
             <FormControl size="small" sx={{ minWidth: 260 }}>
               <InputLabel shrink>Destino do QR Code</InputLabel>
               <Select
@@ -161,19 +206,31 @@ export default function ImprimirQRLaboratorios() {
             <TvIcon color="primary" />
             <Box>
               <Typography variant="subtitle2" fontWeight={700}>
-                Painel Geral do Corredor (TV)
+                {tipoFiltro ? `Painel TV do Setor: ${tipoFiltro}` : 'Painel Geral do Corredor (TV)'}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                Alterna entre todos os laboratórios a cada 15s e exibe avisos ativos: {corredorUrl}
+                {tipoFiltro
+                  ? `Alterna apenas entre os laboratórios de ${tipoFiltro} a cada 15s: ${corredorUrl}`
+                  : `Alterna entre todos os laboratórios a cada 15s e exibe avisos ativos: ${corredorUrl}`}
               </Typography>
             </Box>
           </Box>
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+            <FormControlLabel
+              control={
+                <Checkbox
+                  size="small"
+                  checked={incluirQrSetor}
+                  onChange={(e) => setIncluirQrSetor(e.target.checked)}
+                />
+              }
+              label={<Typography variant="caption">Incluir folha A4 do Setor/Entrada</Typography>}
+            />
             <Button
               size="small"
               variant="outlined"
               startIcon={<ContentCopyIcon />}
-              onClick={() => copiarLink(corredorUrl, 'Painel do Corredor')}
+              onClick={() => copiarLink(corredorUrl, tipoFiltro ? `Painel ${tipoFiltro}` : 'Painel do Corredor')}
             >
               Copiar Link
             </Button>
@@ -182,7 +239,7 @@ export default function ImprimirQRLaboratorios() {
               variant="contained"
               color="secondary"
               component="a"
-              href="#/painel"
+              href={corredorHash}
               target="_blank"
               rel="noopener noreferrer"
               startIcon={<OpenInNewIcon />}
@@ -199,6 +256,71 @@ export default function ImprimirQRLaboratorios() {
         </Box>
       ) : (
         <Grid container spacing={3} sx={{ '@media print': { display: 'block' } }}>
+          {incluirQrSetor && (
+            <Grid
+              item
+              xs={12}
+              md={6}
+              sx={{
+                '@media print': {
+                  width: '100% !important',
+                  maxWidth: '100% !important',
+                  breakAfter: 'page',
+                  pageBreakAfter: 'always',
+                  py: 4,
+                },
+              }}
+            >
+              <Paper
+                variant="outlined"
+                sx={{
+                  p: 4,
+                  borderRadius: 3,
+                  textAlign: 'center',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 2,
+                  bgcolor: '#ffffff',
+                  color: '#111827',
+                  borderColor: '#1E7EC8',
+                  '@media print': {
+                    border: '2px solid #1E7EC8',
+                    boxShadow: 'none',
+                    minHeight: '85vh',
+                    justifyContent: 'center',
+                  },
+                }}
+              >
+                <img src={cesmacLogo} alt="CESMAC" style={{ height: 48, objectFit: 'contain' }} />
+                <Typography variant="h3" fontWeight={800} sx={{ color: '#0B132B', mt: 1 }}>
+                  {tipoFiltro ? `Entrada — ${tipoFiltro}` : 'Entrada — Laboratórios'}
+                </Typography>
+                <Typography variant="subtitle1" sx={{ color: '#4B5563', fontWeight: 600 }}>
+                  {tipoFiltro
+                    ? `Painel geral dos laboratórios de ${tipoFiltro}`
+                    : 'Painel geral de todos os laboratórios'}
+                </Typography>
+                {qrSetorUrl ? (
+                  <Box sx={{ p: 2, border: '1px solid #E5E7EB', borderRadius: 3, bgcolor: '#ffffff' }}>
+                    <img
+                      src={qrSetorUrl}
+                      alt={`QR Code Setor ${tipoFiltro || 'Geral'}`}
+                      style={{ width: 260, height: 260, display: 'block' }}
+                    />
+                  </Box>
+                ) : (
+                  <CircularProgress size={32} />
+                )}
+                <Typography variant="h6" fontWeight={700} sx={{ color: '#1E7EC8', maxWidth: 440 }}>
+                  Aponte a câmera para ver em tempo real a ocupação dos laboratórios deste setor
+                </Typography>
+                <Typography variant="caption" sx={{ color: '#6B7280', wordBreak: 'break-all' }}>
+                  {corredorUrl}
+                </Typography>
+              </Paper>
+            </Grid>
+          )}
           {labsAtivos.map((lab) => {
             const item = qrs[lab.name];
             return (

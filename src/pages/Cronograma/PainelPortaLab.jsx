@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Box, Typography, Paper, Chip, Stack, CircularProgress, Divider, IconButton, Tooltip } from '@mui/material';
 import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
@@ -18,9 +18,29 @@ dayjs.locale('pt-br');
 
 export default function PainelPortaLab() {
   const { labId } = useParams();
+  const [searchParams] = useSearchParams();
+  const tipoFiltroUrl = (searchParams.get('tipo') || '').trim();
+  const labsFiltroUrl = (searchParams.get('labs') || '').trim();
   const isCorredor = !labId;
   const { todos: todosLabs } = useLaboratorios();
-  const labsAtivos = useMemo(() => (todosLabs || []).filter((l) => l.ativo !== false), [todosLabs]);
+  const labsAtivos = useMemo(() => {
+    let lista = (todosLabs || []).filter((l) => l.ativo !== false);
+    if (isCorredor && tipoFiltroUrl) {
+      const tiposAlvo = tipoFiltroUrl.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+      if (tiposAlvo.length > 0) {
+        lista = lista.filter((l) => tiposAlvo.includes((l.tipo || '').toLowerCase()));
+      }
+    }
+    if (isCorredor && labsFiltroUrl) {
+      const labsAlvo = labsFiltroUrl.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+      if (labsAlvo.length > 0) {
+        lista = lista.filter(
+          (l) => labsAlvo.includes((l.name || '').toLowerCase()) || labsAlvo.includes((l.slug || '').toLowerCase())
+        );
+      }
+    }
+    return lista;
+  }, [todosLabs, isCorredor, tipoFiltroUrl, labsFiltroUrl]);
   const [corredorIdx, setCorredorIdx] = useState(0);
   const [pausado, setPausado] = useState(false);
   const [avisoCorredor, setAvisoCorredor] = useState(null);
@@ -275,6 +295,14 @@ export default function PainelPortaLab() {
             </Box>
           </Stack>
           <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
+            {isCorredor && tipoFiltroUrl && (
+              <Chip
+                size="small"
+                color="info"
+                label={`Setor: ${tipoFiltroUrl}`}
+                sx={{ fontWeight: 700 }}
+              />
+            )}
             {foraDeHorario && (
               <Chip
                 size="small"
