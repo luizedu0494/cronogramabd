@@ -9,7 +9,6 @@ export default function PainelAtencaoCoord() {
   const navigate = useNavigate();
   const [indicadores, setIndicadores] = useState({
     pendentes48h: 0,
-    semPreparo7d: 0,
     semTecnico7d: 0,
     semCiencia24h: 0,
     conflitos: 0,
@@ -27,7 +26,6 @@ export default function PainelAtencaoCoord() {
 
         const [
           { count: cPend },
-          { count: cPrep },
           { data: aprovadas7d },
           { data: pendentesAll },
           { count: cReportes },
@@ -37,13 +35,6 @@ export default function PainelAtencaoCoord() {
             .select('id', { count: 'exact', head: true })
             .eq('status', 'pendente')
             .lt('created_at', limite48h),
-          supabase
-            .from('aulas')
-            .select('id', { count: 'exact', head: true })
-            .eq('status', 'aprovada')
-            .eq('preparado', false)
-            .gte('data_inicio', agoraIso)
-            .lte('data_inicio', em7DiasIso),
           supabase
             .from('aulas')
             .select('id, laboratorio, data_inicio, horario_slot, aula_tecnicos(tecnico_uid, ciente_em, created_at)')
@@ -89,7 +80,6 @@ export default function PainelAtencaoCoord() {
         if (ativo) {
           setIndicadores({
             pendentes48h: cPend || 0,
-            semPreparo7d: cPrep || 0,
             semTecnico7d: semTecnico,
             semCiencia24h: semCiencia,
             conflitos: conflitosCount,
@@ -108,7 +98,6 @@ export default function PainelAtencaoCoord() {
 
   const total =
     indicadores.pendentes48h +
-    indicadores.semPreparo7d +
     indicadores.semTecnico7d +
     indicadores.semCiencia24h +
     indicadores.conflitos +
@@ -154,16 +143,7 @@ export default function PainelAtencaoCoord() {
             color="warning"
             variant="outlined"
             label={`${indicadores.semCiencia24h} sem ciência +24h`}
-            onClick={() => navigate('/meu-dia')}
-          />
-        )}
-        {indicadores.semPreparo7d > 0 && (
-          <Chip
-            size="small"
-            color="info"
-            variant="outlined"
-            label={`${indicadores.semPreparo7d} sem preparo (7d)`}
-            onClick={() => navigate('/meu-dia')}
+            onClick={() => navigate('/gerenciar-aprovacoes')}
           />
         )}
         {indicadores.reportes > 0 && (

@@ -78,7 +78,6 @@ const DashboardKPI = lazyWithRetry(() => import('./pages/Dashboard/DashboardKPI'
 const PainelPortaLab = lazyWithRetry(() => import('./pages/Cronograma/PainelPortaLab'));
 const ImprimirQRLaboratorios = lazyWithRetry(() => import('./pages/Gerenciar/ImprimirQRLaboratorios'));
 const GerenciarLixeira = lazyWithRetry(() => import('./pages/Gerenciar/GerenciarLixeira'));
-const MeuDia = lazyWithRetry(() => import('./pages/Cronograma/MeuDia'));
 const StatusSistema = lazyWithRetry(() => import('./pages/StatusSistema'));
 
 
@@ -117,7 +116,7 @@ const MobileBottomNav = ({ role, pendingProposalsCount }) => {
         : role === 'tecnico'
             ? [
                 { label: 'Início', to: '/', icon: <LayoutDashboard size={18} /> },
-                { label: 'Meu Dia', to: '/meu-dia', icon: <ListTodo size={18} /> },
+                { label: 'Designações', to: '/minhas-designacoes', icon: <ListTodo size={18} /> },
                 { label: 'Calendário', to: '/calendario', icon: <Calendar size={18} /> },
                 { label: 'Propor', to: '/propor-aula', icon: <PlusCircle size={18} /> },
             ]
@@ -689,7 +688,6 @@ function App() {
     ] : [
         <MenuItem key="painel" component={Link} to="/" onClick={handleMenuClose}><ListItemIcon><LayoutDashboard size={18} /></ListItemIcon><ListItemText primary="Painel" primaryTypographyProps={{ noWrap: true }} /></MenuItem>,
         <MenuItem key="cal" component={Link} to="/calendario" onClick={handleMenuClose}><ListItemIcon><Calendar size={18} /></ListItemIcon><ListItemText primary="Calendário" primaryTypographyProps={{ noWrap: true }} /></MenuItem>,
-        !approvalPending ? <MenuItem key="meu-dia" component={Link} to="/meu-dia" onClick={handleMenuClose}><ListItemIcon><ListTodo size={18} /></ListItemIcon><ListItemText primary="Meu Dia (Hoje)" primaryTypographyProps={{ noWrap: true }} /></MenuItem> : null,
         !approvalPending ? <MenuItem key="historico" component={Link} to="/historico-aulas" onClick={handleMenuClose}><ListItemIcon><History size={18} /></ListItemIcon><ListItemText primary="Histórico" primaryTypographyProps={{ noWrap: true }} /></MenuItem> : null,
         !approvalPending ? <MenuItem key="avisos" component={Link} to="/avisos" onClick={handleMenuClose}><ListItemIcon><Bell size={18} /></ListItemIcon><ListItemText primary="Avisos" primaryTypographyProps={{ noWrap: true }} /></MenuItem> : null,
         <Divider key="div1" sx={{ my: 0.5 }} />,
@@ -1343,7 +1341,6 @@ function App() {
                                     <Route path="/" element={role === 'visualizador' ? <Navigate to="/calendario" replace /> : <PaginaInicial userInfo={userProfileData}/>} />
                                     <Route path="/dashboard" element={<Navigate to="/" replace />} />
                                     <Route path="/calendario" element={<CalendarioCronograma userInfo={userProfileData} />} />
-                                    <Route path="/meu-dia" element={role === 'visualizador' ? <Navigate to="/calendario" replace /> : <MeuDia userInfo={userProfileData} />} />
                                     <Route path="/historico-aulas" element={role === 'visualizador' ? <Navigate to="/calendario" replace /> : <HistoricoAulas />} />
                                     <Route path="/propor-aula" element={<ProporAulaForm userInfo={userProfileData} currentUser={user} />} />
                                     <Route path="/propor-evento" element={<ProporEventoForm userInfo={userProfileData} currentUser={user} />} />

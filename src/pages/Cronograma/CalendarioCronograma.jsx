@@ -201,10 +201,10 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
                             <Typography variant="caption" display="block" sx={{ mt: 0.25 }}>
                                 🎓 {cursosNomes}
                             </Typography>
-                            {!isPublicViewer && (
-                                <Typography variant="caption" display="block" sx={{ mt: 0.25, color: aula.preparado ? '#81c784' : '#ffb74d', fontWeight: 700 }}>
-                                    {aula.preparado ? '🧪 Bancada preparada' : '⏳ Aguardando preparo'}
-                                    {aula.proposto_por_nome ? ` · Por ${aula.proposto_por_nome}` : ''}
+                            {!isPublicViewer && (aula.preparado || aula.proposto_por_nome) && (
+                                <Typography variant="caption" display="block" sx={{ mt: 0.25, color: aula.preparado ? '#81c784' : 'inherit', fontWeight: aula.preparado ? 700 : 400 }}>
+                                    {aula.preparado ? '🧪 Bancada preparada' : ''}
+                                    {aula.proposto_por_nome ? `${aula.preparado ? ' · ' : ''}Por ${aula.proposto_por_nome}` : ''}
                                 </Typography>
                             )}
                             {aula.observacoes && (
