@@ -33,6 +33,8 @@ import { toast } from 'sonner';
 import ProporAulaForm from '../../ProporAulaForm';
 import ProporEventoForm from '../../ProporEventoForm';
 import DialogConfirmacao from '../../components/DialogConfirmacao';
+import QuickBookDialog from '../../components/QuickBookDialog';
+import RaioXDiaDrawer from '../../components/RaioXDiaDrawer';
 import { LISTA_CURSOS } from '../../constants/cursos';
 import { CURSO_COLORS } from '../../constants/cursoColors';
 import EventoCard from '../../components/EventoCard';
@@ -186,19 +188,28 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
 
                 <Tooltip
                     arrow
-                    enterDelay={450}
+                    enterDelay={350}
                     disableHoverListener={isMobile || isSelectionMode}
                     title={
-                        <Box sx={{ p: 0.5 }}>
-                            <Typography variant="caption" fontWeight={700} display="block">
+                        <Box sx={{ p: 0.75, maxWidth: 280 }}>
+                            <Typography variant="subtitle2" fontWeight={700} display="block" gutterBottom>
                                 {aula.title || 'Sem Título'}
                             </Typography>
                             <Typography variant="caption" display="block">
-                                🧪 {aula.laboratorio} · ⏰ {aula.horario}
+                                🧪 {aula.laboratorio} · ⏰ {horarioFormatado}
                             </Typography>
-                            {aula.cursos?.length > 0 && (
-                                <Typography variant="caption" display="block">
-                                    🎓 {aula.cursos.join(', ')}
+                            <Typography variant="caption" display="block" sx={{ mt: 0.25 }}>
+                                🎓 {cursosNomes}
+                            </Typography>
+                            {!isPublicViewer && (
+                                <Typography variant="caption" display="block" sx={{ mt: 0.25, color: aula.preparado ? '#81c784' : '#ffb74d', fontWeight: 700 }}>
+                                    {aula.preparado ? '🧪 Bancada preparada' : '⏳ Aguardando preparo'}
+                                    {aula.proposto_por_nome ? ` · Por ${aula.proposto_por_nome}` : ''}
+                                </Typography>
+                            )}
+                            {aula.observacoes && (
+                                <Typography variant="caption" display="block" sx={{ mt: 0.5, opacity: 0.9 }}>
+                                    📝 {aula.observacoes.slice(0, 120)}{aula.observacoes.length > 120 ? '...' : ''}
                                 </Typography>
                             )}
                         </Box>
@@ -534,11 +545,24 @@ const DayColumn = ({ day, viewMode, aulasDay: aulasDayProp, eventosDay: eventosD
                             sx={{ fontWeight: 'bold', color: isToday ? 'primary.main' : 'text.secondary', textTransform: 'capitalize' }}>
                             {day.format(isDayMode ? 'dddd, DD [de] MMMM' : 'ddd, DD/MM')}
                         </Typography>
-                        {!isDayMode && totalItens > 0 && (
-                            <Typography variant="caption" display="block" align="center"
-                                sx={{ color: 'text.secondary', fontSize: '0.75rem', mt: 0.2 }}>
-                                {totalItens} aula{totalItens !== 1 ? 's' : ''}
-                            </Typography>
+                        {!isDayMode && (
+                            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 0.75, mt: 0.35 }}>
+                                {totalItens > 0 && (
+                                    <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.75rem' }}>
+                                        {totalItens} aula{totalItens !== 1 ? 's' : ''}
+                                    </Typography>
+                                )}
+                                <Chip
+                                    size="small"
+                                    label="Raio-X"
+                                    variant="outlined"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        window.dispatchEvent(new CustomEvent('cronolab-raio-x-dia', { detail: day }));
+                                    }}
+                                    sx={{ height: 18, fontSize: '0.65rem', cursor: 'pointer' }}
+                                />
+                            </Box>
                         )}
                         {isBlocked && (
                             <Box sx={{ textAlign: 'center', mt: 0.5 }}>
@@ -713,6 +737,8 @@ function CalendarioCronograma({ userInfo }) {
     const [aulaDuplicar, setAulaDuplicar] = useState(null);
     const [semanasDuplicar, setSemanasDuplicar] = useState(1);
     const [duplicando, setDuplicando] = useState(false);
+    const [quickBookData, setQuickBookData] = useState(null);
+    const [raioXDia, setRaioXDia] = useState(null);
 
     useEffect(() => {
         const handler = (e) => {
@@ -727,11 +753,16 @@ function CalendarioCronograma({ userInfo }) {
                 setSemanasDuplicar(1);
             }
         };
+        const raioXHandler = (e) => {
+            if (e.detail) setRaioXDia(e.detail);
+        };
         window.addEventListener('cronolab-reportar-aula', handler);
         window.addEventListener('cronolab-duplicar-aula', dupHandler);
+        window.addEventListener('cronolab-raio-x-dia', raioXHandler);
         return () => {
             window.removeEventListener('cronolab-reportar-aula', handler);
             window.removeEventListener('cronolab-duplicar-aula', dupHandler);
+            window.removeEventListener('cronolab-raio-x-dia', raioXHandler);
         };
     }, []);
 
@@ -1820,16 +1851,14 @@ function CalendarioCronograma({ userInfo }) {
                             onDeleteAula={handleExcluirAulaComDesfazer}
                             onEditEvento={(evento) => { setEventoParaAcao(evento); setIsEventModalOpen(true); }}
                             onDeleteEvento={handleExcluirEventoComDesfazer}
-                            onCelulaClick={({ labId, labNome, horario, ocupado }) => {
+                            onCelulaClick={({ labNome, horario, ocupado }) => {
                                 if (ocupado) return;
-                                // Apenas coordenadores agendam direto clicando na grade.
-                                if (userInfo?.role === 'coordenador') {
-                                    const confirm = window.confirm(`Deseja propor uma aula para o laboratório "${labNome}" no horário ${horario}?`);
-                                    if (confirm) {
-                                        navigate('/propor-aula', {
-                                            state: { labIdPreSelecionado: labId, horarioPreSelecionado: horario, dataPreSelecionada: currentDate.format('YYYY-MM-DD') }
-                                        });
-                                    }
+                                if (userInfo?.role === 'coordenador' || userInfo?.role === 'tecnico') {
+                                    setQuickBookData({
+                                        data: currentDate.format('YYYY-MM-DD'),
+                                        labNome,
+                                        horario,
+                                    });
                                 }
                             }}
                         />
@@ -2365,6 +2394,28 @@ function CalendarioCronograma({ userInfo }) {
                         </Button>
                     </DialogActions>
                 </Dialog>
+
+                <QuickBookDialog
+                    open={Boolean(quickBookData)}
+                    onClose={() => setQuickBookData(null)}
+                    initialData={quickBookData}
+                    userInfo={userInfo}
+                    onSuccess={fetchDados}
+                    onOpenFullForm={(dataStr) => {
+                        setAulaParaAcao({ dataInicio: dayjs(dataStr) });
+                        setIsAddModalOpen(true);
+                    }}
+                />
+
+                <RaioXDiaDrawer
+                    open={Boolean(raioXDia)}
+                    onClose={() => setRaioXDia(null)}
+                    dia={raioXDia}
+                    aulas={aulasFiltradas}
+                    eventos={eventosFiltrados}
+                    podeAgendar={userInfo?.role === 'coordenador' || userInfo?.role === 'tecnico'}
+                    onQuickBook={(dados) => setQuickBookData(dados)}
+                />
 
                 <Snackbar open={feedback.open} autoHideDuration={4000} onClose={() => setFeedback({...feedback, open: false})}><Alert severity={feedback.severity}>{feedback.message}</Alert></Snackbar>
             </Container>

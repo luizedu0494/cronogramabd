@@ -68,6 +68,15 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
     });
     const [errors, setErrors] = useState({});
     const [loadingSubmit, setLoadingSubmit] = useState(false);
+    const [templatesAula, setTemplatesAula] = useState(() => {
+        try {
+            return JSON.parse(localStorage.getItem('cronolab_templates_aula') || '[]');
+        } catch {
+            return [];
+        }
+    });
+    const [templateNome, setTemplateNome] = useState('');
+    const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
     const [isEditMode, setIsEditMode] = useState(false);
     const [openSnackbar, setOpenSnackbar] = useState(false);
     const [snackbarMessage, setSnackbarMessage] = useState('');
@@ -998,8 +1007,93 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                     💾 Restaurar Rascunho Salvo
                                 </Button>
                             )}
+                            <Button
+                                size="small"
+                                variant="outlined"
+                                color="secondary"
+                                disabled={!formData.assunto?.trim()}
+                                onClick={() => {
+                                    setTemplateNome(formData.assunto.trim());
+                                    setTemplateDialogOpen(true);
+                                }}
+                            >
+                                ⭐ Salvar como Modelo
+                            </Button>
                         </Box>
                     )}
+
+                    {!isEditMode && templatesAula.length > 0 && (
+                        <Box display="flex" justifyContent="center" alignItems="center" gap={0.75} flexWrap="wrap" sx={{ mb: 2 }}>
+                            <Typography variant="caption" color="text.secondary" fontWeight={700}>
+                                Modelos:
+                            </Typography>
+                            {templatesAula.map((tpl) => (
+                                <Chip
+                                    key={tpl.id}
+                                    size="small"
+                                    color="secondary"
+                                    variant="outlined"
+                                    label={tpl.nome}
+                                    onClick={() => {
+                                        if (tpl.tipoEntrada) setTipoEntrada(tpl.tipoEntrada);
+                                        setFormData((prev) => ({
+                                            ...prev,
+                                            assunto: tpl.assunto || prev.assunto,
+                                            cursos: tpl.cursos || prev.cursos,
+                                            materiais: tpl.materiais || prev.materiais,
+                                            observacoes: tpl.observacoes || prev.observacoes,
+                                            tipoAtividade: tpl.tipoAtividade || prev.tipoAtividade,
+                                        }));
+                                    }}
+                                    onDelete={() => {
+                                        const next = templatesAula.filter((x) => x.id !== tpl.id);
+                                        setTemplatesAula(next);
+                                        localStorage.setItem('cronolab_templates_aula', JSON.stringify(next));
+                                    }}
+                                />
+                            ))}
+                        </Box>
+                    )}
+
+                    <Dialog open={templateDialogOpen} onClose={() => setTemplateDialogOpen(false)} maxWidth="xs" fullWidth>
+                        <DialogTitle>Salvar Modelo de Aula</DialogTitle>
+                        <DialogContent>
+                            <TextField
+                                autoFocus
+                                fullWidth
+                                size="small"
+                                label="Nome do modelo"
+                                value={templateNome}
+                                onChange={(e) => setTemplateNome(e.target.value)}
+                                sx={{ mt: 1 }}
+                            />
+                        </DialogContent>
+                        <DialogActions>
+                            <Button onClick={() => setTemplateDialogOpen(false)}>Cancelar</Button>
+                            <Button
+                                variant="contained"
+                                disabled={!templateNome.trim()}
+                                onClick={() => {
+                                    const novo = {
+                                        id: String(Date.now()),
+                                        nome: templateNome.trim(),
+                                        tipoEntrada,
+                                        assunto: formData.assunto,
+                                        cursos: formData.cursos,
+                                        materiais: formData.materiais,
+                                        observacoes: formData.observacoes,
+                                        tipoAtividade: formData.tipoAtividade,
+                                    };
+                                    const next = [...templatesAula, novo];
+                                    setTemplatesAula(next);
+                                    localStorage.setItem('cronolab_templates_aula', JSON.stringify(next));
+                                    setTemplateDialogOpen(false);
+                                }}
+                            >
+                                Salvar
+                            </Button>
+                        </DialogActions>
+                    </Dialog>
 
                     <Box sx={{ mt: 1 }}>
                         {tipoEntrada === 'revisao' && (
@@ -1315,18 +1409,12 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                             </Paper>
                         </Grid>
 
-                        {/* ── SEÇÃO 2: Data e Horário ── */}
+                        {/* ── SEÇÃO 2: Data e Horário (livre para buscar horário antes dos detalhes) ── */}
                         <Grid item xs={12} md={6}>
-                            <Paper elevation={3} sx={{ p: 3, borderLeft: '5px solid #4caf50', height: '100%', opacity: (!secao1Completa && !isEditMode) ? 0.8 : 1 }}>
+                            <Paper elevation={3} sx={{ p: 3, borderLeft: '5px solid #4caf50', height: '100%' }}>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
                                     <Typography variant="h6" gutterBottom sx={{ mb: 0 }}>2. Data e Horário</Typography>
-                                    {!secao1Completa && !isEditMode && <LockIcon color="warning" />}
                                 </Box>
-                                {!secao1Completa && !isEditMode && (
-                                    <Alert severity="warning" sx={{ mb: 2 }}>
-                                        <strong>Seção bloqueada!</strong> Complete a Seção 1 para desbloquear.
-                                    </Alert>
-                                )}
                                 <Grid container spacing={2}>
                                     <Grid item xs={12} sm={6}>
                                         <DatePicker
@@ -1340,7 +1428,6 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                                 }));
                                                 if (errors.dataInicio) setErrors(prev => ({ ...prev, dataInicio: null }));
                                             }}
-                                            disabled={!secao1Completa && !isEditMode}
                                             shouldDisableDate={isDayBlocked}
                                             slotProps={{
                                                 textField: { fullWidth: true, error: !!errors.dataInicio, helperText: errors.dataInicio },
@@ -1361,7 +1448,7 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                         />
                                     </Grid>
                                     <Grid item xs={12} sm={6}>
-                                        <FormControl fullWidth size="small" error={!!errors.horarioSlotString} disabled={!formData.dataInicio || (!secao1Completa && !isEditMode)} sx={{ minWidth: { xs: '100%', sm: 160 } }}>
+                                        <FormControl fullWidth size="small" error={!!errors.horarioSlotString} disabled={!formData.dataInicio} sx={{ minWidth: { xs: '100%', sm: 160 } }}>
                                             <InputLabel shrink notched>{isEditMode ? 'Horário *' : 'Horário(s) *'}</InputLabel>
                                             {ocupacaoErro && (
                                     <Alert severity="error" sx={{ mb: 1.5 }}>
