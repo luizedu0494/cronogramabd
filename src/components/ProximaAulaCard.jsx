@@ -97,9 +97,11 @@ export default function ProximaAulaCard({ aulasHoje = [] }) {
 
   const emAndamento = proximaHoje.inicio.isBefore(agora);
   const min = Math.max(0, proximaHoje.inicio.diff(agora, 'minute'));
+  const minRestantes = Math.max(1, proximaHoje.termino.diff(agora, 'minute'));
   const urgente = !emAndamento && min <= 30;
-  const tempoLabel =
-    min >= 60 ? `${Math.floor(min / 60)}h ${min % 60}min` : `${min} min`;
+  const formatarDuracao = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m} min`);
+  const tempoLabel = formatarDuracao(min);
+  const restanteLabel = formatarDuracao(minRestantes);
   const horarioTexto =
     proximaHoje.horarioSlot ||
     `${proximaHoje.inicio.format('HH:mm')} – ${proximaHoje.termino.format('HH:mm')}`;
@@ -124,7 +126,7 @@ export default function ProximaAulaCard({ aulasHoje = [] }) {
         <Chip
           size="small"
           color={emAndamento ? 'success' : urgente ? 'warning' : 'primary'}
-          label={emAndamento ? 'Em andamento agora' : `Próxima aula em ${tempoLabel}`}
+          label={emAndamento ? `AGORA • termina em ${restanteLabel}` : `Próxima aula em ${tempoLabel}`}
           sx={{ fontWeight: 700 }}
         />
         <Typography fontWeight={700}>{proximaHoje.assunto || 'Aula'}</Typography>

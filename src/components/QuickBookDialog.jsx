@@ -247,7 +247,14 @@ export default function QuickBookDialog({
           size="small"
           onClick={() => {
             onClose?.();
-            onOpenFullForm?.(dataStr);
+            onOpenFullForm?.({
+              dataStr,
+              laboratorio,
+              horario,
+              tipo,
+              assunto,
+              cursos,
+            });
           }}
         >
           Mais opções...

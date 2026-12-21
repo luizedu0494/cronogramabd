@@ -222,6 +222,23 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
                     }
                 >
                 <Box onClick={handleCardClick} sx={{ p: 1.5, pl: isSelectionMode ? 5 : 1.5, cursor: 'pointer' }}>
+                    {(() => {
+                        if (aula.status === 'pendente' || !aula.start || !aula.end) return null;
+                        const agora = dayjs();
+                        const ini = dayjs(aula.start);
+                        const fim = dayjs(aula.end);
+                        if (!ini.isValid() || !fim.isValid() || !agora.isAfter(ini) || !agora.isBefore(fim)) return null;
+                        const minRest = Math.max(1, fim.diff(agora, 'minute'));
+                        const restTxt = minRest >= 60 ? `${Math.floor(minRest / 60)}h ${minRest % 60}min` : `${minRest} min`;
+                        return (
+                            <Chip
+                                label={`● AGORA • termina em ${restTxt}`}
+                                size="small"
+                                color="success"
+                                sx={{ mb: 0.5, mr: 0.5, height: 18, fontSize: '0.62rem', fontWeight: 700 }}
+                            />
+                        );
+                    })()}
                     {/* Badge de pendente para o coordenador */}
                     {aula.status === 'pendente' && (
                         <Chip
@@ -1888,7 +1905,7 @@ function CalendarioCronograma({ userInfo }) {
                         <IconButton onClick={() => setIsAddModalOpen(false)} sx={{ position: 'absolute', right: 8, top: 8, color: 'white' }}><CloseIcon /></IconButton>
                     </DialogTitle>
                     <DialogContent sx={{ mt: 2 }}>
-                        <ProporAulaForm userInfo={userInfo} currentUser={userInfo?.uid ? { uid: userInfo.uid } : null} initialDate={aulaParaAcao?.dataInicio} onCancel={() => setIsAddModalOpen(false)} onSuccess={() => { setIsAddModalOpen(false); fetchDados(); }} />
+                        <ProporAulaForm userInfo={userInfo} currentUser={userInfo?.uid ? { uid: userInfo.uid } : null} initialDate={aulaParaAcao?.dataInicio} initialQuickData={aulaParaAcao} onCancel={() => setIsAddModalOpen(false)} onSuccess={() => { setIsAddModalOpen(false); fetchDados(); }} />
                     </DialogContent>
                 </Dialog>
 
@@ -2343,8 +2360,18 @@ function CalendarioCronograma({ userInfo }) {
                     aulas={aulas}
                     eventos={eventos}
                     onSuccess={fetchDados}
-                    onOpenFullForm={(dataStr) => {
-                        setAulaParaAcao({ dataInicio: dayjs(dataStr) });
+                    onOpenFullForm={(dados) => {
+                        const dataVal = typeof dados === 'string' ? dados : dados?.dataStr;
+                        setAulaParaAcao({
+                            dataInicio: dataVal ? dayjs(dataVal) : null,
+                            ...(typeof dados === 'object' ? {
+                                laboratorio: dados.laboratorio,
+                                horario: dados.horario,
+                                assunto: dados.assunto,
+                                cursos: dados.cursos,
+                                tipoEntrada: dados.tipo,
+                            } : {}),
+                        });
                         setIsAddModalOpen(true);
                     }}
                 />

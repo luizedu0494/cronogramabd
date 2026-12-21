@@ -50,7 +50,7 @@ const getValidUid = (rawUid) => {
     return trimmed;
 };
 
-function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCancel, isModal, formTitle, aulaId: propAulaId }) {
+function ProporAulaForm({ userInfo, currentUser, initialDate, initialQuickData, onSuccess, onCancel, isModal, formTitle, aulaId: propAulaId }) {
     const theme = useTheme();
     const isDarkMode = theme.palette.mode === 'dark';
 
@@ -83,6 +83,18 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
     const [snackbarSeverity, setSnackbarSeverity] = useState('success');
     const [openDuplicateDialog, setOpenDuplicateDialog] = useState(false);
     const [conflitos, setConflitos] = useState([]);
+    const [semanasRecorrencia, setSemanasRecorrencia] = useState(1);
+    const [bannerRascunhoVisivel, setBannerRascunhoVisivel] = useState(() => {
+        if (propAulaId || initialQuickData?.laboratorio || initialQuickData?.assunto) return false;
+        try {
+            const raw = localStorage.getItem('cronolab_rascunho_proposta');
+            if (!raw) return false;
+            const parsed = JSON.parse(raw);
+            return Boolean(parsed?.formData?.assunto?.trim() || parsed?.formData?.cursos?.length);
+        } catch {
+            return false;
+        }
+    });
     const [copiedTecnicos, setCopiedTecnicos] = useState(null);
     const [searchParams] = useSearchParams();
     const { ativos: labsAtivos, tipos: tiposLab } = useLaboratorios();
@@ -169,6 +181,24 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
     const location = useLocation();
     const { aulaId: paramAulaId } = useParams();
     const aulaId = propAulaId || paramAulaId;
+
+    useEffect(() => {
+        if (aulaId || !initialQuickData) return;
+        const { laboratorio, horario, assunto, cursos, tipoEntrada: tipoQB } = initialQuickData;
+        if (!laboratorio && !horario && !assunto && !cursos?.length && !tipoQB) return;
+        if (tipoQB) setTipoEntrada(tipoQB);
+        setFormData((prev) => {
+            const next = { ...prev };
+            if (assunto) next.assunto = assunto;
+            if (Array.isArray(cursos) && cursos.length > 0) next.cursos = cursos;
+            if (horario) next.horarioSlotString = [horario];
+            if (laboratorio) {
+                const labInfo = (labsAtivos || []).find((l) => l.name === laboratorio);
+                next.dynamicLabs = [{ tipo: labInfo?.tipo || '', laboratorios: [laboratorio] }];
+            }
+            return next;
+        });
+    }, [initialQuickData, aulaId, labsAtivos]);
 
     useEffect(() => {
         if (aulaId) return;
@@ -669,25 +699,30 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
         try {
             const aulasParaAgendar = [];
             const dataBase = dayjs(formData.dataInicio);
+            const totalSemanas = isEditMode ? 1 : Math.max(1, Number(semanasRecorrencia) || 1);
 
-            for (const slot of formData.horarioSlotString) {
-                const [inicioStr, fimStr] = slot.split('-');
-                const dataHoraInicio = dataBase.hour(parseInt(inicioStr.split(':')[0])).minute(parseInt(inicioStr.split(':')[1])).second(0).millisecond(0);
-                const dataHoraFim = dataBase.hour(parseInt(fimStr.split(':')[0])).minute(parseInt(fimStr.split(':')[1])).second(0).millisecond(0);
+            for (let semanaIdx = 0; semanaIdx < totalSemanas; semanaIdx++) {
+                const diaSemanaAtual = dataBase.add(semanaIdx * 7, 'day');
+                if (isDayBlocked(diaSemanaAtual) && totalSemanas > 1) continue;
 
-                for (const labGroup of formData.dynamicLabs) {
-                    for (const labName of labGroup.laboratorios) {
-                        aulasParaAgendar.push({
-                            assunto: formData.assunto,
-                            observacoes: formData.observacoes,
-                            materiais: formData.materiais,
-                            tipoAtividade: formData.tipoAtividade,
-                            cursos: formData.cursos,
-                            liga: formData.liga,
-                            laboratorioSelecionado: labName,
-                            dataInicio: dataHoraInicio,
-                            dataFim: dataHoraFim,
-                            horarioSlotString: slot,
+                for (const slot of formData.horarioSlotString) {
+                    const [inicioStr, fimStr] = slot.split('-');
+                    const dataHoraInicio = diaSemanaAtual.hour(parseInt(inicioStr.split(':')[0])).minute(parseInt(inicioStr.split(':')[1])).second(0).millisecond(0);
+                    const dataHoraFim = diaSemanaAtual.hour(parseInt(fimStr.split(':')[0])).minute(parseInt(fimStr.split(':')[1])).second(0).millisecond(0);
+
+                    for (const labGroup of formData.dynamicLabs) {
+                        for (const labName of labGroup.laboratorios) {
+                            aulasParaAgendar.push({
+                                assunto: formData.assunto,
+                                observacoes: formData.observacoes,
+                                materiais: formData.materiais,
+                                tipoAtividade: formData.tipoAtividade,
+                                cursos: formData.cursos,
+                                liga: formData.liga,
+                                laboratorioSelecionado: labName,
+                                dataInicio: dataHoraInicio,
+                                dataFim: dataHoraFim,
+                                horarioSlotString: slot,
                             professorUid: userInfo?.uid || currentUser?.uid || userInfo?.email || currentUser?.email,
                             professorId: formData.professorId || null,
                             professorNome: formData.professorNome || null,
@@ -703,7 +738,8 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                 : null,
                             professorRevisao: tipoEntrada === 'revisao' ? (formData.professorRevisao || '') : null,
                             isProva: tipoEntrada === 'prova',
-                        });
+                            });
+                        }
                     }
                 }
             }
@@ -1006,6 +1042,40 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                     <Typography variant="h4" component="h1" gutterBottom sx={{ color: theme.palette.text.primary, fontWeight: 'bold', mb: 1 }}>
                         {formTitle || (isEditMode ? "Editar Atividade" : (isCoordenador ? "Agendar Atividade" : "Propor Atividade"))}
                     </Typography>
+
+                    {!isEditMode && bannerRascunhoVisivel && (
+                        <Alert
+                            severity="info"
+                            sx={{ mb: 2 }}
+                            action={
+                                <Box display="flex" gap={1}>
+                                    <Button
+                                        color="info"
+                                        size="small"
+                                        variant="contained"
+                                        onClick={() => {
+                                            handleRestaurarRascunhoLocal();
+                                            setBannerRascunhoVisivel(false);
+                                        }}
+                                    >
+                                        Continuar
+                                    </Button>
+                                    <Button
+                                        color="inherit"
+                                        size="small"
+                                        onClick={() => {
+                                            try { localStorage.removeItem('cronolab_rascunho_proposta'); } catch {}
+                                            setBannerRascunhoVisivel(false);
+                                        }}
+                                    >
+                                        Descartar
+                                    </Button>
+                                </Box>
+                            }
+                        >
+                            Você tem um rascunho não enviado salvo. Deseja continuar de onde parou?
+                        </Alert>
+                    )}
 
                     {!isEditMode && (
                         <Box display="flex" justifyContent="center" gap={1.5} flexWrap="wrap" sx={{ mb: 2 }}>
@@ -1466,6 +1536,21 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                             onMonthChange={(newMonth) => setMesVisivel(newMonth)}
                                             loading={loadingCalendario}
                                         />
+                                        {!isEditMode && (
+                                            <FormControl fullWidth size="small" sx={{ mt: 1.5 }}>
+                                                <InputLabel>Recorrência</InputLabel>
+                                                <Select
+                                                    value={semanasRecorrencia}
+                                                    label="Recorrência"
+                                                    onChange={(e) => setSemanasRecorrencia(Number(e.target.value))}
+                                                >
+                                                    <MenuItem value={1}>Aula única</MenuItem>
+                                                    {[2, 3, 4, 5, 6, 8, 10, 12].map((n) => (
+                                                        <MenuItem key={n} value={n}>Semanal ({n} semanas)</MenuItem>
+                                                    ))}
+                                                </Select>
+                                            </FormControl>
+                                        )}
                                     </Grid>
                                     <Grid item xs={12} sm={6}>
                                         <FormControl fullWidth size="small" error={!!errors.horarioSlotString} disabled={!formData.dataInicio} sx={{ minWidth: { xs: '100%', sm: 160 } }}>
@@ -1624,7 +1709,41 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                         <Typography variant="h6" gutterBottom sx={{ mb: 0 }}>3. Laboratório(s)</Typography>
                                         {!secaoDataCompleta && !isEditMode && <LockIcon color="warning" />}
                                     </Box>
-                                    {!isEditMode && (
+                                    {!isEditMode && bannerRascunhoVisivel && (
+                        <Alert
+                            severity="info"
+                            sx={{ mb: 2 }}
+                            action={
+                                <Box display="flex" gap={1}>
+                                    <Button
+                                        color="info"
+                                        size="small"
+                                        variant="contained"
+                                        onClick={() => {
+                                            handleRestaurarRascunhoLocal();
+                                            setBannerRascunhoVisivel(false);
+                                        }}
+                                    >
+                                        Continuar
+                                    </Button>
+                                    <Button
+                                        color="inherit"
+                                        size="small"
+                                        onClick={() => {
+                                            try { localStorage.removeItem('cronolab_rascunho_proposta'); } catch {}
+                                            setBannerRascunhoVisivel(false);
+                                        }}
+                                    >
+                                        Descartar
+                                    </Button>
+                                </Box>
+                            }
+                        >
+                            Você tem um rascunho não enviado salvo. Deseja continuar de onde parou?
+                        </Alert>
+                    )}
+
+                    {!isEditMode && (
                                         <Tooltip title="Adicionar outro tipo de laboratório">
                                             <span>
                                                 <IconButton onClick={handleAddLabField} color="primary" disabled={formData.dynamicLabs.length >= 5 || !secaoDataCompleta}>
@@ -1757,9 +1876,41 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                 )}
                             </Paper>
                         </Grid>
-                        <Grid item xs={12} sx={{ display: 'flex', justifyContent: 'center', gap: 2, mt: 2, mb: 4 }}>
-                            <Button variant="outlined" startIcon={<ArrowBack />} onClick={onCancel || (() => navigate('/calendario'))}>Voltar</Button>
-                            <Button type="submit" variant="contained" color="primary" size="large" disabled={loadingSubmit}>{loadingSubmit ? <CircularProgress size={24} /> : (isEditMode ? "Salvar Alterações" : (isCoordenador ? "Agendar Aula" : "Propor Aula"))}</Button>
+                        <Grid item xs={12} sx={{ mt: 2, mb: 2 }}>
+                            <Paper
+                                elevation={6}
+                                sx={{
+                                    position: 'sticky',
+                                    bottom: 12,
+                                    zIndex: 10,
+                                    p: 2,
+                                    borderRadius: 2.5,
+                                    border: '1px solid',
+                                    borderColor: 'divider',
+                                    display: 'flex',
+                                    flexDirection: { xs: 'column', sm: 'row' },
+                                    alignItems: { xs: 'stretch', sm: 'center' },
+                                    justifyContent: 'space-between',
+                                    gap: 1.5,
+                                    bgcolor: 'background.paper',
+                                }}
+                            >
+                                <Typography variant="body2" color="text.secondary" noWrap>
+                                    {(() => {
+                                        const labsSel = formData.dynamicLabs.flatMap(g => g.laboratorios).filter(Boolean);
+                                        const labTxt = labsSel.length > 0 ? (labsSel.length > 2 ? `${labsSel[0]} (+${labsSel.length - 1})` : labsSel.join(', ')) : 'Lab pendente';
+                                        const dataTxt = formData.dataInicio ? dayjs(formData.dataInicio).format('DD/MM') : 'Data pendente';
+                                        const recTxt = !isEditMode && semanasRecorrencia > 1 ? ` (${semanasRecorrencia}x semanal)` : '';
+                                        const horaTxt = formData.horarioSlotString.length > 0 ? formData.horarioSlotString.join(', ') : 'Horário pendente';
+                                        const cursoTxt = formData.cursos.length > 0 ? `${formData.cursos.length} curso(s)` : '0 cursos';
+                                        return `${labTxt} • ${dataTxt}${recTxt} • ${horaTxt} • ${cursoTxt}`;
+                                    })()}
+                                </Typography>
+                                <Box display="flex" justifyContent="flex-end" gap={1.5}>
+                                    <Button variant="outlined" startIcon={<ArrowBack />} onClick={onCancel || (() => navigate('/calendario'))}>Voltar</Button>
+                                    <Button type="submit" variant="contained" color="primary" size="large" disabled={loadingSubmit}>{loadingSubmit ? <CircularProgress size={24} /> : (isEditMode ? "Salvar Alterações" : (isCoordenador ? "Agendar Aula" : "Propor Aula"))}</Button>
+                                </Box>
+                            </Paper>
                         </Grid>
                     </Grid>
                 </form>

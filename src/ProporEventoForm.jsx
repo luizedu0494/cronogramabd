@@ -58,7 +58,7 @@ const getValidUid = (rawUid) => {
 function ProporEventoForm({ userInfo, currentUser, initialDate, onSuccess, onCancel, isModal, formTitle, eventoId: propEventoId }) {
     const [formData, setFormData] = useState({
         titulo: '', descricao: '', tipo: EVENT_TYPES[0],
-        dataInicio: safeDayjs(initialDate) || null, horarioSlotString: [], dynamicLabs: [{ tipo: '', laboratorios: [] }],
+        dataInicio: safeDayjs(initialDate) || null, dataFimPeriodo: null, horarioSlotString: [], dynamicLabs: [{ tipo: '', laboratorios: [] }],
     });
     const [errors, setErrors] = useState({});
     const [loadingSubmit, setLoadingSubmit] = useState(false);
@@ -359,42 +359,114 @@ function ProporEventoForm({ userInfo, currentUser, initialDate, onSuccess, onCan
         return Object.keys(newErrors).length === 0;
     };
 
+    const aplicarAtalhoTurno = (turnoAlvo) => {
+        const blocosAlvo = turnoAlvo === 'todos'
+            ? BLOCOS_HORARIO
+            : BLOCOS_HORARIO.filter(b => b.turno === turnoAlvo);
+        const ehPeriodoContinuo = Boolean(formData.dataFimPeriodo && formData.dataInicio && dayjs(formData.dataFimPeriodo).isAfter(dayjs(formData.dataInicio), 'day'));
+        const livres = blocosAlvo
+            .filter(b => ehPeriodoContinuo || !infoOcupacao.hasOwnProperty(b.value))
+            .map(b => b.value);
+
+        setFormData(prev => {
+            const jaSelecionados = prev.horarioSlotString || [];
+            const todosJaMarcados = livres.length > 0 && livres.every(v => jaSelecionados.includes(v));
+            const proximos = todosJaMarcados
+                ? jaSelecionados.filter(v => !livres.includes(v))
+                : Array.from(new Set([...jaSelecionados, ...livres]));
+            return { ...prev, horarioSlotString: proximos };
+        });
+        if (errors.horarioSlotString) setErrors(prev => ({ ...prev, horarioSlotString: null }));
+    };
+
     const prepareAndConfirm = async () => {
         if (!validate()) return;
         setLoadingSubmit(true);
         try {
             const eventosParaAgendar = [];
-            const dataBase = dayjs(formData.dataInicio);
+            const inicioDia = dayjs(formData.dataInicio).startOf('day');
+            const fimDia = (!isEditMode && formData.dataFimPeriodo && dayjs(formData.dataFimPeriodo).isValid() && dayjs(formData.dataFimPeriodo).isAfter(inicioDia, 'day'))
+                ? dayjs(formData.dataFimPeriodo).startOf('day')
+                : inicioDia;
 
-            for (const slot of formData.horarioSlotString) {
-                const [inicioStr, fimStr] = slot.split('-');
-                const dataHoraInicio = dataBase.hour(parseInt(inicioStr.split(':')[0])).minute(parseInt(inicioStr.split(':')[1])).second(0).millisecond(0);
-                const dataHoraFim = dataBase.hour(parseInt(fimStr.split(':')[0])).minute(parseInt(fimStr.split(':')[1])).second(0).millisecond(0);
+            const diasAlvo = [];
+            let cursorDia = inicioDia;
+            while (!cursorDia.isAfter(fimDia, 'day') && diasAlvo.length < 62) {
+                if (!isDayBlocked(cursorDia) || diasAlvo.length === 0) {
+                    diasAlvo.push(cursorDia);
+                }
+                cursorDia = cursorDia.add(1, 'day');
+            }
 
-                for (const labGroup of formData.dynamicLabs) {
-                    for (const labName of labGroup.laboratorios) {
-                        eventosParaAgendar.push({
-                            titulo: formData.titulo,
-                            descricao: formData.descricao,
-                            tipo: formData.tipo,
-                            laboratorio: labName,
-                            dataInicio: dataHoraInicio,
-                            dataFim: dataHoraFim,
-                            horarioSlotString: slot,
-                            criadoPorUid: getValidUid(currentUser?.uid || currentUser?.id || userInfo?.uid),
-                            criadoPorNome: userInfo?.name || currentUser?.displayName || currentUser?.email || "Usuário"
-                        });
+            for (const diaBase of diasAlvo) {
+                for (const slot of formData.horarioSlotString) {
+                    const [inicioStr, fimStr] = slot.split('-');
+                    const dataHoraInicio = diaBase.hour(parseInt(inicioStr.split(':')[0])).minute(parseInt(inicioStr.split(':')[1])).second(0).millisecond(0);
+                    const dataHoraFim = diaBase.hour(parseInt(fimStr.split(':')[0])).minute(parseInt(fimStr.split(':')[1])).second(0).millisecond(0);
+
+                    for (const labGroup of formData.dynamicLabs) {
+                        for (const labName of labGroup.laboratorios) {
+                            eventosParaAgendar.push({
+                                titulo: formData.titulo,
+                                descricao: formData.descricao,
+                                tipo: formData.tipo,
+                                laboratorio: labName,
+                                dataInicio: dataHoraInicio,
+                                dataFim: dataHoraFim,
+                                horarioSlotString: slot,
+                                criadoPorUid: getValidUid(currentUser?.uid || currentUser?.id || userInfo?.uid),
+                                criadoPorNome: userInfo?.name || currentUser?.displayName || currentUser?.email || "Usuário"
+                            });
+                        }
                     }
                 }
             }
 
-            const conflitosEncontrados = [];
-            const todosConflitos = [...ocupacaoDoDia.aulas, ...ocupacaoDoDia.eventos];
+            // Prévia de impacto em todo o intervalo selecionado (aulas aprovadas + eventos existentes)
+            const rangeInicioIso = inicioDia.startOf('day').toISOString();
+            const rangeFimIso = fimDia.endOf('day').toISOString();
+            const [{ data: aulasNoPeriodo }, { data: eventosNoPeriodo }] = await Promise.all([
+                supabase
+                    .from('aulas')
+                    .select('id, assunto, laboratorio, horario_slot, data_inicio, status')
+                    .eq('status', 'aprovada')
+                    .gte('data_inicio', rangeInicioIso)
+                    .lte('data_inicio', rangeFimIso),
+                supabase
+                    .from('eventos_manutencao')
+                    .select('id, titulo, laboratorio, horario_slot, data_inicio')
+                    .gte('data_inicio', rangeInicioIso)
+                    .lte('data_inicio', rangeFimIso),
+            ]);
 
+            const todosConflitos = [
+                ...(aulasNoPeriodo || []).map(a => ({
+                    id: a.id,
+                    titulo: a.assunto,
+                    laboratorio: a.laboratorio,
+                    horario: a.horario_slot,
+                    dataStr: dayjs(a.data_inicio).format('YYYY-MM-DD'),
+                    tipo: 'aula',
+                })),
+                ...(eventosNoPeriodo || [])
+                    .filter(ev => !isEditMode || ev.id !== eventoId)
+                    .map(ev => ({
+                        id: ev.id,
+                        titulo: ev.titulo,
+                        laboratorio: ev.laboratorio,
+                        horario: ev.horario_slot,
+                        dataStr: dayjs(ev.data_inicio).format('YYYY-MM-DD'),
+                        tipo: 'evento',
+                    })),
+            ];
+
+            const conflitosEncontrados = [];
             for (const novo of eventosParaAgendar) {
-                const conflitosDoItem = todosConflitos.filter(c => 
-                    c.horario === novo.horarioSlotString && 
-                    (c.laboratorio === novo.laboratorio || c.laboratorio === 'Todos')
+                const novoDataStr = novo.dataInicio.format('YYYY-MM-DD');
+                const conflitosDoItem = todosConflitos.filter(c =>
+                    c.dataStr === novoDataStr &&
+                    c.horario === novo.horarioSlotString &&
+                    (c.laboratorio === novo.laboratorio || c.laboratorio === 'Todos' || novo.laboratorio === 'Todos')
                 );
                 conflitosDoItem.forEach(c => {
                     conflitosEncontrados.push({
@@ -403,6 +475,7 @@ function ProporEventoForm({ userInfo, currentUser, initialDate, onSuccess, onCan
                             id: c.id,
                             assunto: c.titulo,
                             titulo: c.titulo,
+                            dataStr: c.dataStr,
                             tipoConflito: c.tipo === 'aula' ? 'Aula' : 'Evento'
                         }
                     });
@@ -640,18 +713,24 @@ function ProporEventoForm({ userInfo, currentUser, initialDate, onSuccess, onCan
                                     </Alert>
                                 )}
                                 <Grid container spacing={2}>
-                                    <Grid item xs={12} sm={6}>
+                                    <Grid item xs={12} sm={isEditMode ? 6 : 4}>
                                         <DatePicker
-                                            label="Data do Evento *"
+                                            label={isEditMode ? "Data do Evento *" : "Data Início *"}
                                             value={formData.dataInicio}
                                             onChange={(newValue) => {
-                                                setFormData(prev => ({ ...prev, dataInicio: newValue }));
+                                                setFormData(prev => ({
+                                                    ...prev,
+                                                    dataInicio: newValue,
+                                                    dataFimPeriodo: (prev.dataFimPeriodo && newValue && dayjs(prev.dataFimPeriodo).isBefore(dayjs(newValue), 'day'))
+                                                        ? null
+                                                        : prev.dataFimPeriodo,
+                                                }));
                                                 if (errors.dataInicio) setErrors(prev => ({ ...prev, dataInicio: null }));
                                             }}
                                             disabled={!secao1Completa && !isEditMode}
                                             shouldDisableDate={isDayBlocked}
                                             slotProps={{
-                                                textField: { fullWidth: true, error: !!errors.dataInicio, helperText: errors.dataInicio },
+                                                textField: { fullWidth: true, size: 'small', error: !!errors.dataInicio, helperText: errors.dataInicio },
                                                 day: {
                                                     sx: (day) => {
                                                         const dateObj = dayjs(day);
@@ -668,7 +747,23 @@ function ProporEventoForm({ userInfo, currentUser, initialDate, onSuccess, onCan
                                             loading={loadingCalendario}
                                         />
                                     </Grid>
-                                    <Grid item xs={12} sm={6}>
+                                    {!isEditMode && (
+                                        <Grid item xs={12} sm={4}>
+                                            <DatePicker
+                                                label="Até (opcional)"
+                                                value={formData.dataFimPeriodo}
+                                                minDate={formData.dataInicio || undefined}
+                                                onChange={(newValue) => setFormData(prev => ({ ...prev, dataFimPeriodo: newValue }))}
+                                                disabled={!formData.dataInicio || !secao1Completa}
+                                                shouldDisableDate={isDayBlocked}
+                                                slotProps={{
+                                                    textField: { fullWidth: true, size: 'small', helperText: 'Para bloquear vários dias seguidos' },
+                                                    actionBar: { actions: ['clear'] },
+                                                }}
+                                            />
+                                        </Grid>
+                                    )}
+                                    <Grid item xs={12} sm={isEditMode ? 6 : 4}>
                                         <FormControl fullWidth size="small" error={!!errors.horarioSlotString} disabled={!formData.dataInicio || (!secao1Completa && !isEditMode)} sx={{ minWidth: { xs: '100%', sm: 160 } }}>
                                             <InputLabel shrink notched>{isEditMode ? 'Horário *' : 'Horário(s) *'}</InputLabel>
                                             {isEditMode ? (
@@ -734,6 +829,33 @@ function ProporEventoForm({ userInfo, currentUser, initialDate, onSuccess, onCan
                                             {errors.horarioSlotString && <FormHelperText error>{errors.horarioSlotString}</FormHelperText>}
                                             {verificandoDisp && <CircularProgress size={20} sx={{ mt: 1 }} />}
                                         </FormControl>
+                                        {!isEditMode && formData.dataInicio && (
+                                            <Box display="flex" flexWrap="wrap" gap={0.6} mt={1}>
+                                                {[
+                                                    { id: 'Matutino', label: 'Manhã' },
+                                                    { id: 'Vespertino', label: 'Tarde' },
+                                                    { id: 'Noturno', label: 'Noite' },
+                                                    { id: 'todos', label: 'Dia todo' },
+                                                ].map((t) => (
+                                                    <Chip
+                                                        key={t.id}
+                                                        label={t.label}
+                                                        size="small"
+                                                        variant="outlined"
+                                                        color="primary"
+                                                        onClick={() => aplicarAtalhoTurno(t.id)}
+                                                    />
+                                                ))}
+                                                {formData.horarioSlotString.length > 0 && (
+                                                    <Chip
+                                                        label="Limpar"
+                                                        size="small"
+                                                        variant="outlined"
+                                                        onClick={() => setFormData(prev => ({ ...prev, horarioSlotString: [] }))}
+                                                    />
+                                                )}
+                                            </Box>
+                                        )}
                                     </Grid>
                                 </Grid>
 
@@ -870,10 +992,34 @@ function ProporEventoForm({ userInfo, currentUser, initialDate, onSuccess, onCan
                 </form>
                 <DialogConfirmacao open={openConfirmModal} onClose={() => setOpenConfirmModal(false)} onConfirm={handleConfirmSave} title="Confirmar Agendamento" message={`Deseja confirmar o agendamento de ${eventosParaConfirmar.length} evento(s)?`} loading={loadingSubmit} />
                 <Dialog open={openDuplicateDialog} onClose={() => setOpenDuplicateDialog(false)} maxWidth="sm" fullWidth>
-                    <DialogTitle>Conflito de Horário</DialogTitle>
+                    <DialogTitle>Prévia de Impacto e Conflitos ({conflitos.length})</DialogTitle>
                     <DialogContent>
-                        <Typography>Alguns horários selecionados já possuem agendamentos. O que deseja fazer?</Typography>
-                        <List>{conflitos.map((c, i) => <ListItem key={i} divider><ListItemText primary={`Conflito em ${c.novo.laboratorio} às ${c.novo.horarioSlotString}`} secondary={`Existente: ${c.conflito.assunto || c.conflito.titulo}`} /></ListItem>)}</List>
+                        <Alert severity="warning" sx={{ mb: 1.5 }}>
+                            {conflitos.filter(c => c.conflito.tipoConflito === 'Aula').length > 0
+                                ? `${conflitos.filter(c => c.conflito.tipoConflito === 'Aula').length} aula(s) aprovada(s) será(ão) atingida(s) por este bloqueio.`
+                                : 'Há eventos já cadastrados neste mesmo horário e laboratório.'}
+                        </Alert>
+                        <List dense>
+                            {conflitos.map((c, i) => (
+                                <ListItem
+                                    key={i}
+                                    divider
+                                    secondaryAction={
+                                        <Button
+                                            size="small"
+                                            onClick={() => window.open(`/#/calendario?data=${c.conflito.dataStr || c.novo.dataInicio.format('YYYY-MM-DD')}`, '_blank')}
+                                        >
+                                            Ver no Calendário
+                                        </Button>
+                                    }
+                                >
+                                    <ListItemText
+                                        primary={`${c.conflito.tipoConflito}: ${c.conflito.assunto || c.conflito.titulo}`}
+                                        secondary={`${dayjs(c.conflito.dataStr || c.novo.dataInicio).format('DD/MM/YYYY')} • ${c.novo.laboratorio} • ${c.novo.horarioSlotString}`}
+                                    />
+                                </ListItem>
+                            ))}
+                        </List>
                     </DialogContent>
                     <DialogActions>
                         <Button onClick={() => setOpenDuplicateDialog(false)}>Cancelar</Button>
