@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { DndContext, PointerSensor, useSensor, useSensors, useDraggable, useDroppable } from '@dnd-kit/core';
 import {
     Container, Typography, Box, CircularProgress, Alert, Paper, Grid,
     Button, IconButton, Tooltip, Collapse, FormControl, InputLabel,
@@ -115,28 +114,16 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
     const emAndamento = Boolean(inicioAula && fimAula && agora.isAfter(inicioAula) && agora.isBefore(fimAula));
     const encerradaHoje = Boolean(inicioAula && fimAula && inicioAula.isSame(agora, 'day') && agora.isAfter(fimAula));
 
-    const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
-        id: `aula-${aula.id}`,
-        data: { aula },
-        disabled: !isCoordenador || isSelectionMode,
-    });
-
     return (
         <>
             <Paper
-                ref={setNodeRef}
-                {...listeners}
-                {...attributes}
                 elevation={expanded ? 6 : 2}
                 sx={{
                     width: '100%', mb: 1, position: 'relative',
                     borderLeft: `4px solid ${corBorda}`,
-                    transition: isDragging ? 'none' : 'all 0.2s',
-                    transform: transform
-                        ? `translate3d(${transform.x}px, ${transform.y}px, 0)`
-                        : (isSelected ? 'scale(0.98)' : 'scale(1)'),
-                    zIndex: isDragging ? 50 : undefined,
-                    opacity: isDragging ? 0.6 : (aula.status === 'pendente' ? 0.82 : encerradaHoje ? 0.72 : 1),
+                    transition: 'all 0.2s',
+                    transform: isSelected ? 'scale(0.98)' : 'scale(1)',
+                    opacity: aula.status === 'pendente' ? 0.82 : encerradaHoje ? 0.72 : 1,
                     boxShadow: emAndamento ? `0 0 0 2px ${theme.palette.success.main}` : undefined,
                     border: aula.status === 'pendente'
                         ? '2px dashed #ed6c02'
@@ -519,20 +506,13 @@ const DayColumn = ({ day, viewMode, aulasDay: aulasDayProp, eventosDay: eventosD
     const eventosVisiveis = mostrarTudo ? eventosDay : eventosDay.slice(0, LIMITE);
     const ocultos = Math.max(0, totalItens - LIMITE);
 
-    const { setNodeRef: setDropRef, isOver } = useDroppable({
-        id: `day-${day.format('YYYY-MM-DD')}`,
-        data: { day },
-    });
-
     return (
         <Grid size={{ xs: 12, md: isDayMode ? 12 : 1.71 }}>
             <Paper
-                ref={setDropRef}
                 elevation={isToday ? 4 : 1}
                 sx={{
                     p: 1,
                     minHeight: isDayMode ? 'auto' : '70vh',
-                    outline: isOver ? '2px dashed #1E7EC8' : undefined,
                     bgcolor: isBlocked 
                         ? (theme.palette.mode === 'dark' ? 'rgba(211, 47, 47, 0.1)' : 'rgba(244, 67, 54, 0.05)') 
                         : (isToday ? (theme.palette.mode === 'dark' ? 'rgba(25, 118, 210, 0.1)' : 'rgba(25, 118, 210, 0.04)') : 'background.paper'),
@@ -759,52 +739,6 @@ function CalendarioCronograma({ userInfo }) {
     const [duplicando, setDuplicando] = useState(false);
     const [quickBookData, setQuickBookData] = useState(null);
     const [raioXDia, setRaioXDia] = useState(null);
-
-    const dndSensors = useSensors(
-        useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
-    );
-
-    const handleDragEnd = async (event) => {
-        if (userInfo?.role !== 'coordenador' || isSelectionMode) return;
-        const aula = event.active?.data?.current?.aula;
-        const targetDay = event.over?.data?.current?.day;
-        if (!aula || !targetDay || dayjs(aula.start).isSame(targetDay, 'day')) return;
-
-        const periodoBloq = periodosBloqueio.find((p) => targetDay.isBetween(p.start, p.end, 'day', '[]'));
-        if (periodoBloq) {
-            toast.warning(`Dia bloqueado: ${periodoBloq.descricao}`);
-            return;
-        }
-
-        const iniOrig = dayjs(aula.start);
-        const fimOrig = dayjs(aula.end || iniOrig.add(2, 'hour'));
-        const novaIni = targetDay.hour(iniOrig.hour()).minute(iniOrig.minute()).second(0).toISOString();
-        const novaFim = targetDay.hour(fimOrig.hour()).minute(fimOrig.minute()).second(0).toISOString();
-
-        const conflitoLocal = aulas.some(
-            (x) =>
-                x.id !== aula.id &&
-                x.laboratorio === aula.laboratorio &&
-                x.horario_slot === aula.horario_slot &&
-                dayjs(x.start).isSame(targetDay, 'day')
-        );
-        if (conflitoLocal) {
-            toast.error(`Conflito: ${aula.laboratorio} já possui aula em ${targetDay.format('DD/MM')} (${aula.horario_slot}).`);
-            return;
-        }
-
-        const { error } = await supabase
-            .from('aulas')
-            .update({ data_inicio: novaIni, data_fim: novaFim, updated_at: new Date().toISOString() })
-            .eq('id', aula.id);
-
-        if (error) {
-            toast.error('Não foi possível mover a aula (verifique conflitos).');
-            return;
-        }
-        toast.success(`Aula "${aula.title}" movida para ${targetDay.format('DD/MM')}!`);
-        fetchDados();
-    };
 
     useEffect(() => {
         const handler = (e) => {
@@ -1950,7 +1884,6 @@ function CalendarioCronograma({ userInfo }) {
                         eventosPorDia[k].push(ev);
                     });
                     return (
-                        <DndContext sensors={dndSensors} onDragEnd={handleDragEnd}>
                         <Grid
                             container
                             spacing={1.5}
@@ -2005,7 +1938,6 @@ function CalendarioCronograma({ userInfo }) {
                                 );
                             })}
                         </Grid>
-                        </DndContext>
                     );
                 })())}
 
