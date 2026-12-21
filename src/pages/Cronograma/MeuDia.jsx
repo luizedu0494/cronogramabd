@@ -35,7 +35,7 @@ export default function MeuDia({ userInfo }) {
     try {
       const { data, error } = await supabase
         .from('aulas')
-        .select('id, assunto, laboratorio, horario_slot, data_inicio, data_fim, materiais, preparada, preparada_em, aula_tecnicos(tecnico_uid, ciente_em)')
+        .select('id, assunto, laboratorio, horario_slot, data_inicio, data_fim, materiais, preparado, preparado_em, aula_tecnicos(tecnico_uid, ciente_em)')
         .eq('status', 'aprovada')
         .gte('data_inicio', ini)
         .lte('data_inicio', fim)
@@ -106,7 +106,7 @@ export default function MeuDia({ userInfo }) {
     setAulas((prev) =>
       prev.map((a) =>
         a.id === aula.id
-          ? { ...a, preparada: proximaPreparada, materiais: mat, preparada_em: proximaPreparada ? new Date().toISOString() : null }
+          ? { ...a, preparado: proximaPreparada, materiais: mat, preparado_em: proximaPreparada ? new Date().toISOString() : null }
           : a
       )
     );
@@ -172,7 +172,7 @@ export default function MeuDia({ userInfo }) {
                           size="small"
                           label={aula.horario_slot || `${dayjs(aula.data_inicio).format('HH:mm')} – ${dayjs(aula.data_fim).format('HH:mm')}`}
                         />
-                        {aula.preparada && <Chip size="small" color="success" label="Bancada preparada" />}
+                        {aula.preparado && <Chip size="small" color="success" label="Bancada preparada" />}
                       </Stack>
                     </Box>
                   </Stack>
@@ -200,14 +200,14 @@ export default function MeuDia({ userInfo }) {
                       </Button>
                     )}
                     <Button
-                      variant={aula.preparada ? 'outlined' : 'contained'}
+                      variant={aula.preparado ? 'outlined' : 'contained'}
                       color="success"
                       startIcon={<ScienceIcon />}
                       disabled={salvandoId === `preparo:${aula.id}`}
-                      onClick={() => handlePreparo(aula, !aula.preparada)}
+                      onClick={() => handlePreparo(aula, !aula.preparado)}
                       sx={{ minHeight: 44 }}
                     >
-                      {aula.preparada ? 'Desmarcar preparado' : 'Marcar preparado'}
+                      {aula.preparado ? 'Desmarcar preparado' : 'Marcar preparado'}
                     </Button>
                   </Stack>
                 </Box>

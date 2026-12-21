@@ -20,6 +20,7 @@ import { supabase } from '../../supabaseConfig';
 import { LISTA_CURSOS } from '../../constants/cursos';
 import { autoRejeitarPendentesConflitantes } from '../../utils/conflitoUtils';
 import useAtalhos from '../../hooks/useAtalhos';
+import { toast } from 'sonner';
 
 dayjs.locale('pt-br');
 
@@ -446,13 +447,33 @@ function GerenciarAprovacoes() {
                     idAgendamentoIgnorar: aula.id,
                 });
             }
-            setSnackbar({
-                open: true,
-                severity: 'success',
-                message: acao === 'aprovada'
-                    ? `✅ Aula "${aula.assunto}" aprovada com sucesso!`
-                    : `❌ Aula "${aula.assunto}" rejeitada.`
-            });
+            if (acao === 'aprovada') {
+                toast.success(`Aula "${aula.assunto}" aprovada!`, {
+                    duration: 15000,
+                    action: {
+                        label: 'Desfazer',
+                        onClick: async () => {
+                            try {
+                                await supabase
+                                    .from('aulas')
+                                    .update({ status: 'pendente', updated_at: new Date().toISOString() })
+                                    .eq('id', aula.id);
+                                await supabase.rpc('cancelar_notificacao_pendente', { p_aula_id: aula.id }).catch(() => {});
+                                toast.info('Aprovação desfeita.');
+                                fetchPendentes();
+                            } catch {
+                                toast.error('Não foi possível desfazer a aprovação.');
+                            }
+                        },
+                    },
+                });
+            } else {
+                setSnackbar({
+                    open: true,
+                    severity: 'success',
+                    message: `❌ Aula "${aula.assunto}" rejeitada.`
+                });
+            }
             fetchPendentes();
         } catch (err) {
             console.error(err);

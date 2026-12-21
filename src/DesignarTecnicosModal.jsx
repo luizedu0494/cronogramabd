@@ -17,6 +17,8 @@ function DesignarTecnicosModal({ open, onClose, aula, setSnackBar }) {
     const [selectedTecnicos, setSelectedTecnicos] = useState([]);
     const [grupos, setGrupos] = useState([]);
     const [tecnicosFrequencia, setTecnicosFrequencia] = useState({});
+    const [cargaSemana, setCargaSemana] = useState({});
+    const [conflitosHorario, setConflitosHorario] = useState({});
 
     const fetchData = useCallback(async () => {
         if (!open) return;
@@ -28,6 +30,7 @@ function DesignarTecnicosModal({ open, onClose, aula, setSnackBar }) {
             setTecnicosDisponiveis(tecnicosList);
 
             const labAlvo = aula?.laboratorioSelecionado || aula?.laboratorio;
+            const dataRef = aula?.dataInicio || aula?.data_inicio || aula?.start;
             if (labAlvo) {
                 const { data: aulasLab } = await supabase.from('aulas').select('tecnicos').eq('laboratorio', labAlvo);
                 const freq = {};
@@ -39,6 +42,49 @@ function DesignarTecnicosModal({ open, onClose, aula, setSnackBar }) {
                     }
                 });
                 setTecnicosFrequencia(freq);
+            }
+
+            // Q25: Carga semanal e conflito no mesmo horário
+            if (dataRef) {
+                const dt = new Date(dataRef);
+                const inicioSem = new Date(dt);
+                inicioSem.setDate(dt.getDate() - dt.getDay());
+                inicioSem.setHours(0, 0, 0, 0);
+                const fimSem = new Date(inicioSem);
+                fimSem.setDate(inicioSem.getDate() + 6);
+                fimSem.setHours(23, 59, 59, 999);
+
+                const { data: aulasSem } = await supabase
+                    .from('aulas')
+                    .select('id, data_inicio, horario_slot, tecnicos, aula_tecnicos(tecnico_uid)')
+                    .eq('status', 'aprovada')
+                    .gte('data_inicio', inicioSem.toISOString())
+                    .lte('data_inicio', fimSem.toISOString());
+
+                const carga = {};
+                const conflitos = {};
+                const diaAlvo = dt.toISOString().slice(0, 10);
+                const slotAlvo = aula?.horarioSlotString || aula?.horario_slot || '';
+
+                (aulasSem || []).forEach((a) => {
+                    if (String(a.id) === String(aula?.id)) return;
+                    const uids = new Set([
+                        ...(Array.isArray(a.tecnicos) ? a.tecnicos : []),
+                        ...(Array.isArray(a.aula_tecnicos) ? a.aula_tecnicos.map((t) => t.tecnico_uid) : []),
+                    ]);
+                    const diaItem = a.data_inicio ? String(a.data_inicio).slice(0, 10) : '';
+                    const mesmoHorario = diaItem === diaAlvo && slotAlvo && a.horario_slot === slotAlvo;
+
+                    uids.forEach((uid) => {
+                        carga[uid] = (carga[uid] || 0) + 1;
+                        if (mesmoHorario) conflitos[uid] = true;
+                    });
+                });
+                setCargaSemana(carga);
+                setConflitosHorario(conflitos);
+            } else {
+                setCargaSemana({});
+                setConflitosHorario({});
             }
 
             setGrupos([]);
@@ -156,19 +202,33 @@ function DesignarTecnicosModal({ open, onClose, aula, setSnackBar }) {
                  <FormGroup>
                     {tecnicosDisponiveis.map(tecnico => {
                         const freq = tecnicosFrequencia[tecnico.id] || 0;
+                        const carga = cargaSemana[tecnico.id] || 0;
+                        const emConflito = Boolean(conflitosHorario[tecnico.id]);
                         return (
-                            <Box key={tecnico.id} display="flex" alignItems="center" justifyContent="space-between">
+                            <Box key={tecnico.id} display="flex" alignItems="center" justifyContent="space-between" gap={1} flexWrap="wrap">
                                 <FormControlLabel
                                     control={
                                         <Checkbox checked={selectedTecnicos.includes(tecnico.id)} onChange={() => handleToggleTecnico(tecnico.id)} />
                                     }
                                     label={tecnico.name || tecnico.email}
                                 />
-                                {freq > 0 && (
-                                    <Typography variant="caption" sx={{ bgcolor: 'action.hover', px: 1, py: 0.3, borderRadius: 1, color: 'primary.main', fontWeight: 'bold' }}>
-                                        ⭐ Sugerido ({freq}x neste lab)
-                                    </Typography>
-                                )}
+                                <Box display="flex" alignItems="center" gap={0.75}>
+                                    {emConflito && (
+                                        <Typography variant="caption" sx={{ bgcolor: 'error.main', color: '#fff', px: 1, py: 0.3, borderRadius: 1, fontWeight: 'bold' }}>
+                                            ⚠️ Conflito no horário
+                                        </Typography>
+                                    )}
+                                    {carga > 0 && (
+                                        <Typography variant="caption" sx={{ bgcolor: 'action.hover', px: 1, py: 0.3, borderRadius: 1, color: 'text.secondary' }}>
+                                            📅 {carga} na semana
+                                        </Typography>
+                                    )}
+                                    {freq > 0 && (
+                                        <Typography variant="caption" sx={{ bgcolor: 'action.hover', px: 1, py: 0.3, borderRadius: 1, color: 'primary.main', fontWeight: 'bold' }}>
+                                            ⭐ Sugerido ({freq}x)
+                                        </Typography>
+                                    )}
+                                </Box>
                             </Box>
                         );
                     })}
