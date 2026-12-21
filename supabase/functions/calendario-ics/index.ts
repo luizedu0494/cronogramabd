@@ -44,6 +44,8 @@ serve(async (req: Request) => {
     const cursoFiltro = url.searchParams.get('curso');
     const turnoFiltro = url.searchParams.get('turno');
     const labFiltro = url.searchParams.get('lab');
+    const alarmeRaw = Number(url.searchParams.get('alarme'));
+    const alarmeMin = Number.isFinite(alarmeRaw) && alarmeRaw >= 5 ? Math.min(Math.round(alarmeRaw), 1440) : 0;
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -54,8 +56,8 @@ serve(async (req: Request) => {
     // Consulta estritamente pública (LGPD): sem professor_nome nem dados pessoais.
     // Quando ?curso= é informado, filtra via !inner join antes do limit.
     const selectStr = cursoFiltro
-      ? 'id, assunto, laboratorio, horario_slot, data_inicio, data_fim, aula_cursos!inner(curso)'
-      : 'id, assunto, laboratorio, horario_slot, data_inicio, data_fim, aula_cursos(curso)';
+      ? 'id, assunto, laboratorio, horario_slot, data_inicio, data_fim, updated_at, aula_cursos!inner(curso)'
+      : 'id, assunto, laboratorio, horario_slot, data_inicio, data_fim, updated_at, aula_cursos(curso)';
 
     let query = supabase
       .from('aulas')
@@ -113,16 +115,57 @@ serve(async (req: Request) => {
       const dtEnd = a.data_fim
         ? formatIcsDate(a.data_fim)
         : formatIcsDate(new Date(new Date(a.data_inicio).getTime() + 2 * 60 * 60 * 1000).toISOString());
+      const dtMod = formatIcsDate(a.updated_at || a.data_inicio);
 
       linhas.push(
         'BEGIN:VEVENT',
         `UID:cronolab-${a.id}@cesmac.edu.br`,
         `DTSTAMP:${formatIcsDate(new Date().toISOString())}`,
+        `LAST-MODIFIED:${dtMod}`,
         `DTSTART:${dtStart}`,
         `DTEND:${dtEnd}`,
+        'STATUS:CONFIRMED',
+        ...(cursos.length > 0 ? [foldIcsLine(`CATEGORIES:${cursos.map(escapeIcs).join(',')}`)] : []),
         foldIcsLine(`SUMMARY:${escapeIcs(`${a.assunto} (${a.laboratorio})`)}`),
         foldIcsLine(`LOCATION:${escapeIcs(a.laboratorio)}`),
-        foldIcsLine(`DESCRIPTION:${escapeIcs(`Horário: ${a.horario_slot || ''} | Cursos: ${cursos.join(', ') || 'Geral'}`)}`),
+        foldIcsLine(`DESCRIPTION:${escapeIcs(`Horário: ${a.horario_slot || ''} | Cursos: ${cursos.join(', ') || 'Geral'}`)}`)
+      );
+
+      if (alarmeMin > 0) {
+        linhas.push(
+          'BEGIN:VALARM',
+          'ACTION:DISPLAY',
+          `DESCRIPTION:${escapeIcs(`Lembrete: ${a.assunto} (${a.laboratorio})`)}`,
+          `TRIGGER:-PT${alarmeMin}M`,
+          'END:VALARM'
+        );
+      }
+
+      linhas.push('END:VEVENT');
+    }
+
+    // Feriados e períodos sem atividade como eventos de dia inteiro
+    const { data: periodos } = await supabase
+      .from('periodos_sem_atividade')
+      .select('id, descricao, tipo, data_inicio, data_fim')
+      .gte('data_fim', ontem.slice(0, 10))
+      .limit(100);
+
+    for (const p of periodos || []) {
+      const iniStr = String(p.data_inicio || '').slice(0, 10).replace(/-/g, '');
+      const fimDt = new Date(p.data_fim || p.data_inicio);
+      fimDt.setUTCDate(fimDt.getUTCDate() + 1);
+      const fimStr = fimDt.toISOString().slice(0, 10).replace(/-/g, '');
+      if (!iniStr || !fimStr) continue;
+
+      linhas.push(
+        'BEGIN:VEVENT',
+        `UID:cronolab-periodo-${p.id}@cesmac.edu.br`,
+        `DTSTAMP:${formatIcsDate(new Date().toISOString())}`,
+        `DTSTART;VALUE=DATE:${iniStr}`,
+        `DTEND;VALUE=DATE:${fimStr}`,
+        'TRANSP:TRANSPARENT',
+        foldIcsLine(`SUMMARY:${escapeIcs(`[${p.tipo || 'Sem Atividade'}] ${p.descricao || 'Período sem atividade'}`)}`),
         'END:VEVENT'
       );
     }

@@ -13,6 +13,7 @@ export default function PainelAtencaoCoord() {
     semTecnico7d: 0,
     semCiencia24h: 0,
     conflitos: 0,
+    reportes: 0,
   });
 
   useEffect(() => {
@@ -29,6 +30,7 @@ export default function PainelAtencaoCoord() {
           { count: cPrep },
           { data: aprovadas7d },
           { data: pendentesAll },
+          { count: cReportes },
         ] = await Promise.all([
           supabase
             .from('aulas')
@@ -53,6 +55,10 @@ export default function PainelAtencaoCoord() {
             .select('id, laboratorio, data_inicio, horario_slot')
             .eq('status', 'pendente')
             .gte('data_inicio', agoraIso),
+          supabase
+            .from('reportes_aula')
+            .select('id', { count: 'exact', head: true })
+            .eq('resolvido', false),
         ]);
 
         const lista7d = aprovadas7d || [];
@@ -87,6 +93,7 @@ export default function PainelAtencaoCoord() {
             semTecnico7d: semTecnico,
             semCiencia24h: semCiencia,
             conflitos: conflitosCount,
+            reportes: cReportes || 0,
           });
         }
       } catch {
@@ -104,7 +111,8 @@ export default function PainelAtencaoCoord() {
     indicadores.semPreparo7d +
     indicadores.semTecnico7d +
     indicadores.semCiencia24h +
-    indicadores.conflitos;
+    indicadores.conflitos +
+    indicadores.reportes;
 
   if (total === 0) return null;
 
@@ -156,6 +164,14 @@ export default function PainelAtencaoCoord() {
             variant="outlined"
             label={`${indicadores.semPreparo7d} sem preparo (7d)`}
             onClick={() => navigate('/meu-dia')}
+          />
+        )}
+        {indicadores.reportes > 0 && (
+          <Chip
+            size="small"
+            color="error"
+            label={`${indicadores.reportes} reporte(s) de erro`}
+            onClick={() => navigate('/calendario')}
           />
         )}
       </Stack>

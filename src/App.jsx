@@ -79,6 +79,7 @@ const PainelPortaLab = lazyWithRetry(() => import('./pages/Cronograma/PainelPort
 const ImprimirQRLaboratorios = lazyWithRetry(() => import('./pages/Gerenciar/ImprimirQRLaboratorios'));
 const GerenciarLixeira = lazyWithRetry(() => import('./pages/Gerenciar/GerenciarLixeira'));
 const MeuDia = lazyWithRetry(() => import('./pages/Cronograma/MeuDia'));
+const StatusSistema = lazyWithRetry(() => import('./pages/StatusSistema'));
 
 
 const LoadingFallback = () => (<Box display="flex" justifyContent="center" alignItems="center" height="80vh"><CircularProgress /></Box>);
@@ -1176,6 +1177,7 @@ function App() {
                         <Routes>
                             <Route path="/painel" element={<PainelPortaLab />} />
                             <Route path="/painel/lab/:labId" element={<PainelPortaLab />} />
+                            <Route path="/status" element={<StatusSistema />} />
                              {!user ? (
                                 <Route 
                                     path="*" 

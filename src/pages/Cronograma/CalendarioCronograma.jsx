@@ -168,6 +168,10 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
                                 <ListItemIcon><ShareIcon fontSize="small" /></ListItemIcon>
                                 <ListItemText primary="Compartilhar no WhatsApp" />
                             </MenuItem>
+                            <MenuItem onClick={() => { window.dispatchEvent(new CustomEvent('cronolab-reportar-aula', { detail: aula })); setAnchorEl(null); }}>
+                                <ListItemIcon><BlockIcon fontSize="small" color="warning" /></ListItemIcon>
+                                <ListItemText primary="Algo errado nesta aula?" />
+                            </MenuItem>
                             <MenuItem onClick={() => { onDelete(aula); setAnchorEl(null); }} sx={{ color: 'error.main' }}>
                                 <ListItemIcon><DeleteIcon fontSize="small" sx={{ color: 'error.main' }} /></ListItemIcon>
                                 <ListItemText primary="Excluir" />
@@ -429,6 +433,17 @@ const AulaCard = ({ aula, onEdit, onDelete, isCoordenador, isPublicViewer, isSel
                     >
                         Compartilhar no WhatsApp
                     </Button>
+                    <Button
+                        fullWidth
+                        size="small"
+                        color="warning"
+                        onClick={() => {
+                            setDrawerOpen(false);
+                            window.dispatchEvent(new CustomEvent('cronolab-reportar-aula', { detail: aula }));
+                        }}
+                    >
+                        Algo errado nesta aula?
+                    </Button>
 
                     {isCoordenador && (
                         <>
@@ -688,6 +703,20 @@ function CalendarioCronograma({ userInfo }) {
     const [aulaAlvoId, setAulaAlvoId] = useState(null);
     const [aulaDetalheDireto, setAulaDetalheDireto] = useState(null);
     const [dadosOfflineEm, setDadosOfflineEm] = useState(null);
+    const [aulaReportar, setAulaReportar] = useState(null);
+    const [reporteComentario, setReporteComentario] = useState('');
+    const [enviandoReporte, setEnviandoReporte] = useState(false);
+
+    useEffect(() => {
+        const handler = (e) => {
+            if (e.detail) {
+                setAulaReportar(e.detail);
+                setReporteComentario('');
+            }
+        };
+        window.addEventListener('cronolab-reportar-aula', handler);
+        return () => window.removeEventListener('cronolab-reportar-aula', handler);
+    }, []);
 
     const [minhaTurmaOpen, setMinhaTurmaOpen] = useState(false);
     const [turmaCursoSel, setTurmaCursoSel] = useState('');
@@ -2156,6 +2185,9 @@ function CalendarioCronograma({ userInfo }) {
                                 )}
                             </DialogContent>
                             <DialogActions>
+                                <Button color="warning" onClick={() => { const a = aulaDetalheDireto; setAulaDetalheDireto(null); setAulaReportar(a); setReporteComentario(''); }}>
+                                    Algo errado?
+                                </Button>
                                 <Button startIcon={<ShareIcon />} onClick={() => compartilharAulaWhatsApp(aulaDetalheDireto)}>
                                     WhatsApp
                                 </Button>
@@ -2168,6 +2200,51 @@ function CalendarioCronograma({ userInfo }) {
                             </DialogActions>
                         </>
                     )}
+                </Dialog>
+
+                <Dialog open={Boolean(aulaReportar)} onClose={() => setAulaReportar(null)} maxWidth="xs" fullWidth>
+                    <DialogTitle>Reportar problema nesta aula</DialogTitle>
+                    <DialogContent dividers>
+                        <Typography variant="body2" color="text.secondary" gutterBottom>
+                            {aulaReportar?.title || aulaReportar?.assunto} — {aulaReportar?.laboratorio}
+                        </Typography>
+                        <TextField
+                            autoFocus
+                            fullWidth
+                            multiline
+                            rows={3}
+                            label="O que está errado? (horário, laboratório, etc.)"
+                            value={reporteComentario}
+                            onChange={(e) => setReporteComentario(e.target.value)}
+                            inputProps={{ maxLength: 500 }}
+                            sx={{ mt: 1 }}
+                        />
+                    </DialogContent>
+                    <DialogActions>
+                        <Button onClick={() => setAulaReportar(null)} disabled={enviandoReporte}>Cancelar</Button>
+                        <Button
+                            variant="contained"
+                            color="warning"
+                            disabled={enviandoReporte || !reporteComentario.trim()}
+                            onClick={async () => {
+                                setEnviandoReporte(true);
+                                const { error } = await supabase.from('reportes_aula').insert([{
+                                    aula_id: aulaReportar.id,
+                                    tipo: 'horario_ou_lab',
+                                    comentario: reporteComentario.trim(),
+                                }]);
+                                setEnviandoReporte(false);
+                                if (error) {
+                                    toast.error('Não foi possível enviar o reporte.');
+                                    return;
+                                }
+                                toast.success('Reporte enviado à coordenação!');
+                                setAulaReportar(null);
+                            }}
+                        >
+                            {enviandoReporte ? 'Enviando...' : 'Enviar reporte'}
+                        </Button>
+                    </DialogActions>
                 </Dialog>
 
                 <Snackbar open={feedback.open} autoHideDuration={4000} onClose={() => setFeedback({...feedback, open: false})}><Alert severity={feedback.severity}>{feedback.message}</Alert></Snackbar>
