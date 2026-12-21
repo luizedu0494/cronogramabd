@@ -1287,7 +1287,7 @@ function ProporAulaForm({ userInfo, currentUser, initialDate, onSuccess, onCance
                                 }}
                             >
                                 <Typography variant="h6" gutterBottom>1. Detalhes da {tipoEntrada === 'revisao' ? 'Revisão' : (tipoEntrada === 'prova' ? 'Prova / Avaliação' : 'Atividade')}</Typography>
-                                <TextField fullWidth label="Assunto da Aula *" name="assunto" value={formData.assunto} onChange={handleChange} error={!!errors.assunto} helperText={errors.assunto} sx={{ mb: 2 }} />
+                                <TextField fullWidth autoFocus label="Assunto da Aula *" name="assunto" value={formData.assunto} onChange={handleChange} error={!!errors.assunto} helperText={errors.assunto} sx={{ mb: 2 }} />
                                 
                                 <Autocomplete
                                     multiple

@@ -24,6 +24,28 @@ export default function CommandPalette({ role = 'visualizador' }) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setOpen((prev) => !prev);
+        return;
+      }
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const alvo = e.target;
+        const digitando =
+          ['INPUT', 'TEXTAREA', 'SELECT'].includes(alvo?.tagName) ||
+          alvo?.isContentEditable;
+        if (digitando) return;
+
+        const buscaLocal = Array.from(
+          document.querySelectorAll(
+            'input[type="search"], input[placeholder*="Buscar" i], input[placeholder*="Filtrar" i], input[placeholder*="Pesquisar" i]'
+          )
+        ).find((el) => el.offsetParent !== null && !el.disabled);
+
+        e.preventDefault();
+        if (buscaLocal) {
+          buscaLocal.focus();
+          buscaLocal.select?.();
+        } else {
+          setOpen(true);
+        }
       }
     };
     const handleOpenEvent = () => setOpen(true);

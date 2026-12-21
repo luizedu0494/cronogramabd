@@ -17,6 +17,8 @@ import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
 import { supabase } from '../../supabaseConfig';
+import useFiltroPersistido from '../../hooks/useFiltroPersistido';
+import EmptyState from '../../components/EmptyState';
 import { LISTA_CURSOS } from '../../constants/cursos';
 import { autoRejeitarPendentesConflitantes } from '../../utils/conflitoUtils';
 import { agruparAulasPorGrupo } from '../../utils/agruparAulasGrupo';
@@ -77,12 +79,12 @@ function AulaCard({ aula, onAction, processando, isSelected, onClick, temConflit
                 mb: 2, 
                 p: 2.5,
                 cursor: 'pointer', 
+                border: '1px solid',
+                borderColor: isSelected ? 'primary.main' : 'divider',
                 borderLeft: `6px solid ${borderLeftColor}`,
                 borderRadius: 2.5,
                 bgcolor: isSelected ? 'action.selected' : 'background.paper',
                 transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                border: '1px solid',
-                borderColor: isSelected ? 'primary.main' : 'divider',
                 boxShadow: isSelected ? '0 8px 24px rgba(30,126,200,0.18)' : '0 2px 8px rgba(0,0,0,0.04)',
                 '&:hover': { 
                     transform: 'translateY(-2px)',
@@ -256,13 +258,13 @@ function GerenciarAprovacoes() {
     const [motivoRejeicao, setMotivoRejeicao] = useState('');
     const [motivoErro, setMotivoErro] = useState(false);
 
-    const [currentTab, setCurrentTab] = useState('pendente');
-    const [busca, setBusca]           = useState('');
+    const [currentTab, setCurrentTab] = useFiltroPersistido('aprovacoes_tab', 'pendente');
+    const [busca, setBusca]           = useFiltroPersistido('aprovacoes_busca', '');
     const [filtrosVisiveis, setFiltrosVisiveis] = useState(false);
 
     const now = dayjs();
-    const [selectedMonth, setSelectedMonth] = useState(now.month());
-    const [selectedYear,  setSelectedYear]  = useState(now.year());
+    const [selectedMonth, setSelectedMonth] = useFiltroPersistido('aprovacoes_mes', now.month());
+    const [selectedYear,  setSelectedYear]  = useFiltroPersistido('aprovacoes_ano', now.year());
 
     const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
 
@@ -813,11 +815,26 @@ function GerenciarAprovacoes() {
                     </Grid>
                 </Grid>
             ) : (
-                <Box sx={{ textAlign: 'center', mt: 8 }}>
-                    <TaskAltIcon sx={{ fontSize: 64, color: 'success.main', mb: 1 }} />
-                    <Typography color="success.main" variant="h6" fontWeight="bold">Tudo em dia!</Typography>
-                    <Typography color="text.secondary">Nenhuma proposta nesta aba.</Typography>
-                </Box>
+                <EmptyState
+                    icon={busca.trim() ? undefined : TaskAltIcon}
+                    title={busca.trim() ? 'Nenhuma proposta encontrada na busca' : 'Tudo em dia!'}
+                    description={busca.trim() ? `Nenhum resultado para "${busca}".` : 'Nenhuma proposta nesta aba.'}
+                    action={
+                        busca.trim()
+                            ? {
+                                label: 'Limpar busca',
+                                variant: 'outlined',
+                                onClick: () => setBusca(''),
+                            }
+                            : currentTab !== 'aprovada'
+                            ? {
+                                label: 'Ver aprovadas',
+                                variant: 'outlined',
+                                onClick: () => setCurrentTab('aprovada'),
+                            }
+                            : undefined
+                    }
+                />
             )}
 
             {/* Diálogo de confirmação com Motivo Obrigatório de Rejeição */}

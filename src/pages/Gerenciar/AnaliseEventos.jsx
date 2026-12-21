@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../supabaseConfig';
+import useFiltroPersistido from '../../hooks/useFiltroPersistido';
+import EmptyState from '../../components/EmptyState';
 import {
     Container, Typography, Box, Paper, Grid, CircularProgress, Alert,
     FormControl, InputLabel, Select, MenuItem, Chip, OutlinedInput, Divider
@@ -28,14 +31,15 @@ const EVENT_COLORS = {
 const PIE_CHART_COLORS = ['#ef5350', '#ffa726', '#42a5f5', '#ab47bc', '#78909c', '#26c6da', '#66bb6a'];
 
 function AnaliseEventos() {
+    const navigate = useNavigate();
     const { todos: laboratorios = [] } = useLaboratorios();
     const [eventos, setEventos] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    const [laboratoriosFiltro, setLaboratoriosFiltro] = useState([]);
+    const [laboratoriosFiltro, setLaboratoriosFiltro] = useFiltroPersistido('analise_eventos_labs', []);
     const currentYear = dayjs().year();
-    const [anoFiltro, setAnoFiltro] = useState(currentYear);
+    const [anoFiltro, setAnoFiltro] = useFiltroPersistido('analise_eventos_ano', currentYear);
     const [anosDisponiveis, setAnosDisponiveis] = useState([currentYear - 1, currentYear, currentYear + 1]);
 
     const [chartDataPorTipo, setChartDataPorTipo] = useState(null);
@@ -216,10 +220,22 @@ function AnaliseEventos() {
             ) : error ? (
                 <Alert severity="error" sx={{ borderRadius: 2 }}>{error}</Alert>
             ) : eventos.length === 0 ? (
-                <Paper sx={{ p: 5, textAlign: 'center', borderRadius: 2 }}>
-                    <Typography variant="h6" color="text.secondary">Nenhum evento encontrado para os filtros selecionados.</Typography>
-                    <Typography variant="body2" color="text.secondary">Tente alterar o ano ou os laboratórios selecionados.</Typography>
-                </Paper>
+                <EmptyState
+                    title="Nenhum evento encontrado"
+                    description="Tente alterar o ano ou os laboratórios selecionados para visualizar as estatísticas."
+                    action={
+                        laboratoriosFiltro.length > 0
+                            ? {
+                                label: 'Limpar filtros',
+                                variant: 'outlined',
+                                onClick: () => setLaboratoriosFiltro([]),
+                            }
+                            : {
+                                label: '+ Novo Evento',
+                                onClick: () => navigate('/propor-evento'),
+                            }
+                    }
+                />
             ) : (
                 <Grid container spacing={4}>
                     <Grid item xs={12} md={5}>

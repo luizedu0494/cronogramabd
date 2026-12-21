@@ -622,7 +622,7 @@ function ProporEventoForm({ userInfo, currentUser, initialDate, onSuccess, onCan
                                         {EVENT_TYPES.map(t => <MenuItem key={t} value={t}>{t}</MenuItem>)}
                                     </Select>
                                 </FormControl>
-                                <TextField fullWidth label="Título do Evento *" name="titulo" value={formData.titulo} onChange={handleChange} error={!!errors.titulo} helperText={errors.titulo} sx={{ mb: 2 }} />
+                                <TextField fullWidth autoFocus label="Título do Evento *" name="titulo" value={formData.titulo} onChange={handleChange} error={!!errors.titulo} helperText={errors.titulo} sx={{ mb: 2 }} />
                                 <TextField fullWidth label="Descrição/Observações" name="descricao" value={formData.descricao} onChange={handleChange} multiline rows={3} />
                             </Paper>
                         </Grid>

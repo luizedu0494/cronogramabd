@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '../../supabaseConfig';
+import useFiltroPersistido from '../../hooks/useFiltroPersistido';
+import EmptyState from '../../components/EmptyState';
 
 import {
     Container,
@@ -64,9 +66,10 @@ function AnaliseAulas() {
     const [totalProvas, setTotalProvas] = useState(0);
 
     const location = useLocation();
-    const [cursosFiltro, setCursosFiltro] = useState([]);
-    const [laboratoriosFiltro, setLaboratoriosFiltro] = useState([]);
-    const [anoFiltro, setAnoFiltro] = useState(dayjs().year());
+    const navigate = useNavigate();
+    const [cursosFiltro, setCursosFiltro] = useFiltroPersistido('analise_aulas_cursos', []);
+    const [laboratoriosFiltro, setLaboratoriosFiltro] = useFiltroPersistido('analise_aulas_labs', []);
+    const [anoFiltro, setAnoFiltro] = useFiltroPersistido('analise_aulas_ano', dayjs().year());
     const [anosDisponiveis, setAnosDisponiveis] = useState([]);
 
     useEffect(() => {
@@ -623,10 +626,25 @@ function AnaliseAulas() {
             </Paper>
 
             {propostas.length === 0 ? (
-                <Paper elevation={3} sx={{ p: 4, textAlign: 'center' }}>
-                    <Typography variant="h6" color="text.secondary">Nenhuma proposta de aula encontrada</Typography>
-                    <Typography color="text.secondary">Ajuste os filtros para visualizar os dados.</Typography>
-                </Paper>
+                <EmptyState
+                    title="Nenhuma proposta de aula encontrada"
+                    description="Ajuste os filtros acima para visualizar os dados ou proponha uma nova aula."
+                    action={
+                        (cursosFiltro.length > 0 || laboratoriosFiltro.length > 0)
+                            ? {
+                                label: 'Limpar filtros',
+                                variant: 'outlined',
+                                onClick: () => {
+                                    setCursosFiltro([]);
+                                    setLaboratoriosFiltro([]);
+                                },
+                            }
+                            : {
+                                label: '+ Propor Aula',
+                                onClick: () => navigate('/propor-aula'),
+                            }
+                    }
+                />
             ) : (
                 <Grid container spacing={3}>
                     {/* NOVO GRÁFICO: Proposta vs. Aprovação */}

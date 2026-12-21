@@ -21,6 +21,7 @@ import { LISTA_LABORATORIOS, TIPOS_LABORATORIO } from './constants/laboratorios'
 import { BLOCOS_HORARIO } from './constants/horarios';
 import { registrarLogEvento } from './services/loggerService';
 import { userService } from './services/userService';
+import { toast } from 'sonner';
 
 dayjs.locale('pt-br');
 
@@ -51,7 +52,7 @@ const DialogConfirmacao = ({ open, title, message, onConfirm, onCancel, loading 
   </Dialog>
 );
 
-const ResultadosBuscaEventos = ({ eventos, selectedEventos, onToggleSelectAll, onToggleSelectEvento, onEditEvento }) => (
+const ResultadosBuscaEventos = ({ eventos, selectedEventos, onToggleSelectAll, onToggleSelectEvento, onEditEvento, onDeleteEvento }) => (
   <List>
     <ListItem divider sx={{ backgroundColor: 'action.hover' }}>
       <Checkbox
@@ -62,14 +63,42 @@ const ResultadosBuscaEventos = ({ eventos, selectedEventos, onToggleSelectAll, o
       />
       <ListItemText primary="Selecionar Todos" primaryTypographyProps={{ fontWeight: 'bold' }} />
     </ListItem>
-    {eventos.map((evento) => (
+    {eventos.map((evento) => {
+      const corBorda =
+        evento.status === 'pendente'
+          ? '#ed6c02'
+          : evento.status === 'cancelado' || evento.status === 'rejeitado'
+          ? '#d32f2f'
+          : '#2e7d32';
+      return (
       <ListItem
         key={evento.id}
         divider
+        sx={{
+          borderLeft: `4px solid ${corBorda}`,
+          transition: 'background-color 0.15s ease',
+          '&:hover': { bgcolor: 'action.hover' },
+          '& .acoes-rapidas': {
+            opacity: { xs: 1, sm: 0.4 },
+            transition: 'opacity 0.15s ease',
+          },
+          '&:hover .acoes-rapidas': {
+            opacity: 1,
+          },
+        }}
         secondaryAction={
-          <IconButton edge="end" aria-label="edit" onClick={(e) => { e.stopPropagation(); onEditEvento(evento); }}>
-            <EditIcon />
-          </IconButton>
+          <Box className="acoes-rapidas" display="flex" alignItems="center" gap={0.5}>
+            <Tooltip title="Editar evento">
+              <IconButton size="small" aria-label="edit" onClick={(e) => { e.stopPropagation(); onEditEvento(evento); }}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Excluir evento (com Desfazer)">
+              <IconButton size="small" color="error" aria-label="delete" onClick={(e) => { e.stopPropagation(); onDeleteEvento(evento); }}>
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </Box>
         }
       >
         <Checkbox
@@ -104,7 +133,8 @@ const ResultadosBuscaEventos = ({ eventos, selectedEventos, onToggleSelectAll, o
           }
         />
       </ListItem>
-    ))}
+      );
+    })}
   </List>
 );
 
@@ -378,6 +408,47 @@ export default function GerenciarEventosAvancado({ userInfo }) {
     }
   };
 
+  // --- Exclusão Rápida com UI Otimista + Desfazer ---
+  const handleDeleteRapidoComDesfazer = (evento) => {
+    const listaAnterior = eventos;
+    const selecaoAnterior = selectedEventos;
+    let cancelado = false;
+
+    setEventos((prev) => prev.filter((e) => e.id !== evento.id));
+    setSelectedEventos((prev) => prev.filter((id) => id !== evento.id));
+
+    const timerId = setTimeout(async () => {
+      if (cancelado) return;
+      try {
+        const { error } = await supabase
+          .from('eventos_manutencao')
+          .delete()
+          .eq('id', evento.id);
+        if (error) throw error;
+        await registrarLogEvento('exclusao', evento, userInfo);
+      } catch (err) {
+        console.error('Erro ao excluir evento:', err);
+        setEventos(listaAnterior);
+        setSelectedEventos(selecaoAnterior);
+        toast.error('Erro ao excluir evento: ' + (err?.message || ''));
+      }
+    }, 5000);
+
+    toast(`Evento "${evento.titulo}" excluído`, {
+      duration: 5000,
+      action: {
+        label: 'Desfazer',
+        onClick: () => {
+          cancelado = true;
+          clearTimeout(timerId);
+          setEventos(listaAnterior);
+          setSelectedEventos(selecaoAnterior);
+          toast.success('Exclusão desfeita!');
+        },
+      },
+    });
+  };
+
   // --- Exclusão em Lote ---
   const handleDeleteSubmit = async () => {
     setActionLoading(true);
@@ -562,6 +633,7 @@ export default function GerenciarEventosAvancado({ userInfo }) {
                 onToggleSelectAll={handleToggleSelectAll}
                 onToggleSelectEvento={handleToggleSelectEvento}
                 onEditEvento={(ev) => handleOpenEdit(ev)}
+                onDeleteEvento={handleDeleteRapidoComDesfazer}
               />
 
               {/* Paginação Cursor-based */}
@@ -597,6 +669,7 @@ export default function GerenciarEventosAvancado({ userInfo }) {
             <Grid container spacing={2} sx={{ pt: 1 }}>
               <Grid item xs={12} sm={8}>
                 <TextField
+                  autoFocus
                   fullWidth
                   label="Título do Evento *"
                   value={formData.titulo}

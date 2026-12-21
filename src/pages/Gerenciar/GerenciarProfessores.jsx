@@ -286,7 +286,7 @@ export default function GerenciarProfessores() {
         <DialogTitle>{editing ? 'Editar Professor' : 'Novo Professor'}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} mt={1}>
-            <TextField label="Nome completo" value={nome} onChange={(e) => setNome(e.target.value)} fullWidth required />
+            <TextField autoFocus label="Nome completo" value={nome} onChange={(e) => setNome(e.target.value)} fullWidth required />
             {parecidos.length > 0 && (
               <Alert severity="info">
                 Já existe(m) cadastro(s) parecido(s): {parecidos.slice(0, 3).map((p) => p.nome).join(', ')}. Verifique se é a mesma pessoa.

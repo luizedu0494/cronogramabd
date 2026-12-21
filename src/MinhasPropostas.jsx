@@ -1,7 +1,9 @@
 // src/MinhasPropostas.js
 
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from './supabaseConfig';
+import EmptyState from './components/EmptyState';
 import {
     Container, Typography, Box, CircularProgress, Alert, Paper,
     List, ListItem, ListItemText, ListItemSecondaryAction, Chip, Divider,
@@ -13,6 +15,7 @@ import 'dayjs/locale/pt-br';
 dayjs.locale('pt-br');
 
 const MinhasPropostas = ({ userInfo }) => {
+    const navigate = useNavigate();
     const [propostas, setPropostas] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -157,9 +160,14 @@ const MinhasPropostas = ({ userInfo }) => {
                 <Divider sx={{ my: 2 }} />
 
                 {propostas.length === 0 ? (
-                    <Typography variant="body1" color="text.secondary" sx={{ textAlign: 'center', mt: 4 }}>
-                        Você não possui nenhuma proposta no momento.
-                    </Typography>
+                    <EmptyState
+                        title="Você ainda não enviou propostas"
+                        description="Quando você solicitar uma aula ou revisão, o status da aprovação aparecerá aqui."
+                        action={{
+                            label: '+ Propor Primeira Aula',
+                            onClick: () => navigate('/propor-aula'),
+                        }}
+                    />
                 ) : (
                     <List disablePadding>
                         {propostas.map((proposta, index) => {
@@ -170,9 +178,25 @@ const MinhasPropostas = ({ userInfo }) => {
                                 ? dayjs(proposta.createdAt?.toDate ? proposta.createdAt.toDate() : (proposta.createdAt || proposta.created_at)).format('DD/MM/YYYY HH:mm')
                                 : '—';
 
+                            const corStatus =
+                                proposta.status === 'aprovada'
+                                    ? '#2e7d32'
+                                    : proposta.status === 'rejeitada'
+                                    ? '#d32f2f'
+                                    : '#ed6c02';
+
                             return (
                                 <React.Fragment key={proposta.id}>
-                                    <ListItem alignItems="flex-start" sx={{ px: 0 }}>
+                                    <ListItem
+                                        alignItems="flex-start"
+                                        sx={{
+                                            px: 2,
+                                            py: 1.5,
+                                            borderLeft: `4px solid ${corStatus}`,
+                                            borderRadius: 1,
+                                            bgcolor: proposta.status === 'pendente' ? 'rgba(237, 108, 2, 0.04)' : 'transparent',
+                                        }}
+                                    >
                                         <ListItemText
                                             primary={
                                                 <Typography variant="subtitle1" fontWeight="bold">

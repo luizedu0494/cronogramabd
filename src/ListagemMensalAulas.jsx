@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { supabase } from './supabaseConfig';
+import useFiltroPersistido from './hooks/useFiltroPersistido';
+import EmptyState from './components/EmptyState';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import {
@@ -50,8 +52,8 @@ function ListagemMensalAulas({ userInfo, setSnackBar }) {
     const [aulas, setAulas] = useState([]);
     const [loading, setLoading] = useState(true);
     const [selectedMonth, setSelectedMonth] = useState(dayjs());
-    const [searchTerm, setSearchTerm] = useState('');
-    const [laboratorioFilter, setLaboratorioFilter] = useState([]);
+    const [searchTerm, setSearchTerm] = useFiltroPersistido('listagem_mensal_busca', '');
+    const [laboratorioFilter, setLaboratorioFilter] = useFiltroPersistido('listagem_mensal_labs', []);
     const [selectedAula, setSelectedAula] = useState(null);
     const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
     const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
@@ -189,7 +191,24 @@ function ListagemMensalAulas({ userInfo, setSnackBar }) {
                                         secondaryTypographyProps={{component: 'div'}}
                                     />
                                 </ListItem>
-                            )) : <Typography align="center">Nenhuma aula encontrada para os filtros aplicados.</Typography>}
+                            )) : (
+                                <EmptyState
+                                    title="Nenhuma aula encontrada"
+                                    description="Não há aulas para os filtros aplicados neste mês."
+                                    action={
+                                        (searchTerm || laboratorioFilter.length > 0)
+                                            ? {
+                                                label: 'Limpar filtros',
+                                                variant: 'outlined',
+                                                onClick: () => {
+                                                    setSearchTerm('');
+                                                    setLaboratorioFilter([]);
+                                                },
+                                            }
+                                            : undefined
+                                    }
+                                />
+                            )}
                         </List>
                     )}
                 </Paper>

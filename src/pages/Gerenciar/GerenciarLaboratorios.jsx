@@ -365,6 +365,7 @@ export default function GerenciarLaboratorios() {
         <DialogContent>
           <Stack spacing={2} mt={1}>
             <TextField
+              autoFocus
               label="Nome do Laboratório"
               value={formName}
               onChange={(e) => setFormName(e.target.value)}

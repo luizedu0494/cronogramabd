@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../supabaseConfig';
+import useFiltroPersistido from '../../hooks/useFiltroPersistido';
+import EmptyState from '../../components/EmptyState';
 import {
     Container, Paper, Typography, Box, CircularProgress, Alert,
     Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
@@ -24,11 +26,11 @@ const HistoricoAulas = () => {
     const [rowsPerPage, setRowsPerPage] = useState(10);
 
     // Filtros
-    const [filtroNome, setFiltroNome] = useState('');
-    const [filtroCurso, setFiltroCurso] = useState('');
-    const [filtroAno, setFiltroAno] = useState('');
-    const [filtroStatus, setFiltroStatus] = useState('');
-    const [filtroTipo, setFiltroTipo] = useState(''); // '' | 'aula' | 'revisao'
+    const [filtroNome, setFiltroNome] = useFiltroPersistido('historico_nome', '');
+    const [filtroCurso, setFiltroCurso] = useFiltroPersistido('historico_curso', '');
+    const [filtroAno, setFiltroAno] = useFiltroPersistido('historico_ano', '');
+    const [filtroStatus, setFiltroStatus] = useFiltroPersistido('historico_status', '');
+    const [filtroTipo, setFiltroTipo] = useFiltroPersistido('historico_tipo', ''); // '' | 'aula' | 'revisao'
     const [filtroDataInicio, setFiltroDataInicio] = useState('');
     const [filtroDataFim, setFiltroDataFim] = useState('');
     const MAX_RESULTS = 50;
@@ -461,8 +463,24 @@ const HistoricoAulas = () => {
                         </TableHead>
                         <TableBody>
                             {logsFiltered.length > 0 ? (
-                                logsFiltered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((log) => (
-                                    <TableRow key={log.id} hover sx={{ backgroundColor: log.type === 'exclusao' ? theme.palette.error.light + '10' : 'inherit' }}>
+                                logsFiltered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((log) => {
+                                    const corBorda =
+                                        log.type === 'exclusao' || log.type === 'DELETE'
+                                            ? theme.palette.error.main
+                                            : log.type === 'edicao' || log.type === 'UPDATE'
+                                            ? theme.palette.warning.main
+                                            : log.type === 'criacao' || log.type === 'aprovacao'
+                                            ? theme.palette.success.main
+                                            : 'transparent';
+                                    return (
+                                    <TableRow
+                                        key={log.id}
+                                        hover
+                                        sx={{
+                                            borderLeft: `4px solid ${corBorda}`,
+                                            backgroundColor: log.type === 'exclusao' ? theme.palette.error.light + '10' : 'inherit'
+                                        }}
+                                    >
                                         <TableCell>
                                             <Chip
                                                 label={getTipoLabel(log.type)}
@@ -499,13 +517,28 @@ const HistoricoAulas = () => {
                                         </TableCell>
                                         <TableCell>{log.user?.nome || 'Desconhecido'}</TableCell>
                                     </TableRow>
-                                ))
+                                    );
+                                })
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={9} align="center">
-                                        <Typography variant="body2" sx={{ p: 3 }}>
-                                            Nenhuma atividade encontrada.
-                                        </Typography>
+                                    <TableCell colSpan={9} align="center" sx={{ py: 3 }}>
+                                        <EmptyState
+                                            title="Nenhuma atividade encontrada"
+                                            description="Tente ajustar ou limpar os filtros acima para visualizar o histórico."
+                                            action={{
+                                                label: 'Limpar filtros',
+                                                variant: 'outlined',
+                                                onClick: () => {
+                                                    setFiltroNome('');
+                                                    setFiltroCurso('');
+                                                    setFiltroAno('');
+                                                    setFiltroStatus('');
+                                                    setFiltroTipo('');
+                                                    setFiltroDataInicio('');
+                                                    setFiltroDataFim('');
+                                                },
+                                            }}
+                                        />
                                     </TableCell>
                                 </TableRow>
                             )}
